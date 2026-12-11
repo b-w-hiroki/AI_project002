@@ -105,6 +105,27 @@ export function generateRound(
   };
 }
 
+/**
+ * セッションの1問目専用の「オープニング問題」。
+ * PLiCy の強制テストプレイでは開始直後の数秒でサムネイルが自動撮影されるため、
+ * 最初の一手で「色をそろえて気持ちいい」瞬間が必ず起きるよう、文字の意味と
+ * インク色を一致（congruent）させる。意味と色が同じなら judgeMode がどちらでも
+ * 正解は同じ枠になるので、ルール説明を読まなくても遊びの中で正解にたどり着ける。
+ * 判定モード自体は通常生成（base）のものを引き継ぎ、2問目以降は従来通りランダム。
+ */
+export function openingRound(
+  base: Round,
+  rng: () => number = Math.random,
+): Round {
+  const color = pick(COLORS, rng);
+  return {
+    promptWord: color.id,
+    promptInk: color.id,
+    judgeMode: base.judgeMode,
+    correctColorId: color.id,
+  };
+}
+
 const MIN_TIME_LIMIT_MS = 2000;
 
 /**
