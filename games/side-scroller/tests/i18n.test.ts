@@ -10,10 +10,10 @@ import {
 } from "../src/logic/i18n";
 
 describe("Blade Woods i18n", () => {
-  it("falls back to English outside Japanese locales and supports QA overrides", () => {
+  it("uses Japanese by default and supports QA overrides", () => {
     expect(detectLang("", "ja-JP")).toBe("ja");
-    expect(detectLang("", "en-US")).toBe("en");
-    expect(detectLang("", "fr-FR")).toBe("en");
+    expect(detectLang("", "en-US")).toBe("ja");
+    expect(detectLang("", "fr-FR")).toBe("ja");
     expect(detectLang("?lang=en", "ja-JP")).toBe("en");
     expect(detectLang("?lang=ja", "en-US")).toBe("ja");
   });
@@ -25,5 +25,14 @@ describe("Blade Woods i18n", () => {
     expect(itemName("en", "power_charm")).toBe("Power Charm");
     expect(stageBuffText("en", "doubleJump", "", "").label).toBe("Double Jump");
     expect(tr("en", "開始", "Start")).toBe("Start");
+  });
+});
+
+
+describe("CrazyGames locale priority", () => {
+  it("prefers SDK locale over browser locale while query override stays highest", () => {
+    expect(detectLang("", "en-US", "ja-JP")).toBe("ja");
+    expect(detectLang("", "ja-JP", "en-US")).toBe("en");
+    expect(detectLang("?lang=ja", "en-US", "en-US")).toBe("ja");
   });
 });

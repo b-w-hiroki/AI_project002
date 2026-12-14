@@ -87,8 +87,11 @@ function button(scene: Runtime, root: Phaser.GameObjects.Container, x: number, y
     const color = state === "pressed" ? Phaser.Display.Color.ValueToColor(accent).darken(12).color : accent;
     g.fillStyle(0x07110d, 0.28).fillRoundedRect(x - w / 2 + 3, y - h / 2 + 4, w, h, 13);
     g.fillStyle(color, 0.98).fillRoundedRect(x - w / 2, y - h / 2, w, h, 13);
-    g.fillStyle(0xffffff, 0.12).fillRoundedRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h * 0.26, 10);
-    g.lineStyle(1.6, 0xf0d394, 0.68).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    g.fillStyle(0x0c1712, 0.18).fillRoundedRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 9);
+    g.fillStyle(0xffffff, 0.13).fillRoundedRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, Math.max(7, h * 0.2), 8);
+    g.lineStyle(2.4, 0xf0d394, 0.78).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    g.lineStyle(1, 0xffefc2, 0.4).strokeRoundedRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 9);
+    g.fillStyle(0xf0d394, 0.72).fillCircle(x - w / 2 + 10, y, 2).fillCircle(x + w / 2 - 10, y, 2);
     if (state === "focus") g.lineStyle(2, 0xffffff, 0.72).strokeRoundedRect(x - w / 2 + 4, y - h / 2 + 4, w - 8, h - 8, 10);
     if (state === "processing") g.fillStyle(0x07110d, 0.42).fillRoundedRect(x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, 10);
   };
@@ -139,51 +142,51 @@ function build(scene: Runtime): LandscapeUi {
   text(scene, root, 24, 25, tr(scene.lang ?? "en", "カルマクエスト", "Karma Quest"), 27, "#ffffff", "900").setOrigin(0, 0.5).setStroke("#244b63", 5);
   text(scene, root, 26, 51, tr(scene.lang ?? "en", "CHOICE RPG — 選択が世界と勇者を変える", "CHOICE RPG — Your decisions shape the world and hero"), 9, "#eef8ff", "800").setOrigin(0, 0.5);
 
-  panel(scene, title, 260, 238, 440, 300, 0x14251e, 0xc8a45a, 0.9, 20);
+  panel(scene, title, 250, 238, 420, 300, 0x14251e, 0xc8a45a, 0.9, 20);
   if (scene.textures.exists("kq-hero-warrior")) {
-    const hero = scene.add.image(145, 238, "kq-hero-warrior");
-    hero.setScale(Math.min(190 / hero.width, 255 / hero.height));
+    const hero = scene.add.image(130, 238, "kq-hero-warrior");
+    hero.setScale(Math.min(215 / hero.width, 280 / hero.height));
     title.add(hero);
   }
-  text(scene, title, 340, 140, tr(scene.lang ?? "en", "12年の選択で\n自分だけの勇者伝説をつくる", "Twelve years of choices\ncreate your own hero legend"), 22, "#fff5dc", "900");
-  text(scene, title, 340, 225, tr(scene.lang ?? "en", "派閥の要望、道中の出来事、討伐の結果。\n何を選び、何を神へ報告したかで\n次の年の世界と勇者が変わる。", "Faction requests, road encounters, and hunt results.\nWhat you choose—and what you report—\nchanges the next year."), 13, "#dce9df", "700");
-  panel(scene, title, 650, 178, 250, 155, 0xf1e7ca, 0xb68c49, 0.98, 12);
-  text(scene, title, 650, 135, "LEGEND RECORD", 11, "#6b5431", "900");
-  text(scene, title, 650, 178, `${tr(scene.lang ?? "en", "最高到達", "Best Year")} ${loadBestStage()}`, 21, "#4c493f", "900");
-  text(scene, title, 650, 213, `${tr(scene.lang ?? "en", "累計評価", "Total Evaluation")} ${loadTotalEvaluation()}`, 13, "#76684f", "800");
-  button(scene, title, 650, 310, 250, 66, tr(scene.lang ?? "en", "旅を始める", "Begin Journey"), () => invoke(scene, "startRun"), 0x356f68);
+  text(scene, title, 330, 140, tr(scene.lang ?? "en", "12年の選択で\n自分だけの勇者伝説をつくる", "Twelve years of choices\ncreate your own hero legend"), 22, "#fff5dc", "900");
+  text(scene, title, 330, 225, tr(scene.lang ?? "en", "派閥の要望、道中の出来事、討伐の結果。\n何を選び、何を神へ報告したかで\n次の年の世界と勇者が変わる。", "Faction requests, road encounters, and hunt results.\nWhat you choose—and what you report—\nchanges the next year."), 13, "#dce9df", "700");
+  panel(scene, title, 660, 178, 220, 145, 0xf1e7ca, 0xb68c49, 0.98, 12);
+  text(scene, title, 660, 138, "LEGEND RECORD", 11, "#6b5431", "900");
+  text(scene, title, 660, 178, `${tr(scene.lang ?? "en", "最高到達", "Best Year")} ${loadBestStage()}`, 21, "#4c493f", "900");
+  text(scene, title, 660, 210, `${tr(scene.lang ?? "en", "累計評価", "Total Evaluation")} ${loadTotalEvaluation()}`, 13, "#76684f", "800");
+  button(scene, title, 660, 310, 230, 70, tr(scene.lang ?? "en", "旅を始める", "Begin Journey"), () => invoke(scene, "startRun"), 0x356f68);
 
-  panel(scene, karma, 238, 246, 420, 330, 0x12231c, 0xc8a45a, 0.9, 18);
+  panel(scene, karma, 215, 246, 370, 330, 0x12231c, 0xc8a45a, 0.9, 18);
   let hero: Phaser.GameObjects.Image | undefined;
   if (scene.textures.exists("kq-hero-warrior")) {
-    hero = scene.add.image(150, 244, "kq-hero-warrior");
-    hero.setScale(Math.min(205 / hero.width, 274 / hero.height));
+    hero = scene.add.image(125, 244, "kq-hero-warrior");
+    hero.setScale(Math.min(225 / hero.width, 292 / hero.height));
     karma.add(hero);
   }
-  const dominantText = text(scene, karma, 275, 124, "", 11, "#f2d99c", "900");
-  const statsText = text(scene, karma, 292, 205, "", 13, "#eef5ee", "900");
-  text(scene, karma, 292, 286, tr(scene.lang ?? "en", "主人公と王都", "Hero and Capital"), 10, "#c9d7ce", "700");
+  const dominantText = text(scene, karma, 260, 124, "", 11, "#f2d99c", "900");
+  const statsText = text(scene, karma, 270, 205, "", 13, "#eef5ee", "900");
+  text(scene, karma, 270, 286, tr(scene.lang ?? "en", "主人公と王都", "Hero and Capital"), 10, "#c9d7ce", "700");
 
-  panel(scene, karma, 590, 145, 360, 155, 0xf2e8cc, 0xb58d48, 0.985, 10);
-  const requestFaction = text(scene, karma, 590, 93, "", 12, "#6c512b", "900");
-  const requestText = scene.add.text(590, 156, "", {
+  panel(scene, karma, 600, 145, 380, 165, 0xf2e8cc, 0xb58d48, 0.985, 10);
+  const requestFaction = text(scene, karma, 600, 88, "", 12, "#6c512b", "900");
+  const requestText = scene.add.text(600, 158, "", {
     fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", serif',
     fontSize: "13px",
     fontStyle: "700",
     color: "#433d33",
     align: "center",
     lineSpacing: 5,
-    wordWrap: { width: 320, useAdvancedWrap: true },
+    wordWrap: { width: 340, useAdvancedWrap: true },
   }).setOrigin(0.5);
   karma.add(requestText);
 
-  panel(scene, karma, 590, 280, 360, 96, 0x11211e, 0xc2a058, 0.96, 11);
+  panel(scene, karma, 600, 286, 380, 92, 0x11211e, 0xc2a058, 0.96, 11);
   const bars = scene.add.graphics();
   karma.add(bars);
   const factionTexts = FACTIONS.map((_, i) => text(scene, karma, 485, 250 + i * 19, "", 9, "#e8ddc7", "800").setOrigin(0, 0.5));
 
-  button(scene, karma, 510, 385, 190, 56, tr(scene.lang ?? "en", "力を貸す", "Help Them"), () => invoke(scene, "onKarmaChoice", true), 0x3377ae);
-  button(scene, karma, 705, 385, 165, 56, tr(scene.lang ?? "en", "断る", "Decline"), () => invoke(scene, "onKarmaChoice", false), 0x56504a);
+  button(scene, karma, 500, 385, 180, 60, tr(scene.lang ?? "en", "力を貸す", "Help Them"), () => invoke(scene, "onKarmaChoice", true), 0x3377ae);
+  button(scene, karma, 700, 385, 180, 60, tr(scene.lang ?? "en", "断る", "Decline"), () => invoke(scene, "onKarmaChoice", false), 0x56504a);
   const acceptHint = text(scene, karma, 510, 425, "", 9, "#d8efff", "800");
   const declineHint = text(scene, karma, 705, 425, tr(scene.lang ?? "en", "別の道へ", "Choose another path"), 9, "#ddd0c2", "800");
 

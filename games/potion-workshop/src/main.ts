@@ -1,21 +1,19 @@
 import Phaser from "phaser";
+import { installLocalTelemetry } from "../../shared/localTelemetry";
 import { installResponsiveGame } from "../../shared/mobile";
 import { initCrazyGames } from "./platform/crazygames";
 import { installWallClockPersistence } from "./persistence";
 import { installPotionPresentation } from "./presentation";
 import { installPotionConceptArtPass } from "./conceptArt";
-import { installPotionArtFidelity } from "./artFidelity";
-import { installPotionVisualPolish } from "./visualPolish";
 import { installPotionMobileLayout } from "./mobileLayout";
 import { IdleScene } from "./scenes/IdleScene";
 
 // CrazyGames ポータル上でのみ SDK が有効化される（他環境では no-op）
-void initCrazyGames();
+await initCrazyGames();
+installLocalTelemetry("potion-workshop");
 installPotionPresentation();
 installPotionConceptArtPass();
-installPotionVisualPolish();
 installPotionMobileLayout();
-installPotionArtFidelity();
 installWallClockPersistence();
 
 const game = new Phaser.Game({

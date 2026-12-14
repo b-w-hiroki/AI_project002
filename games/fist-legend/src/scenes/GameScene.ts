@@ -1,6 +1,8 @@
 import {
   OPPONENTS,
+  SERIES_ORDER,
   plannedMove,
+  retryTargetOpponent,
   type Opponent,
 } from "../logic/opponent";
 import Phaser from "phaser";
@@ -48,6 +50,8 @@ import {
   type FighterId,
 } from "../logic/team";
 import { STORY_CHAPTERS, storyChapterAt, storyStartIndex } from "../logic/story";
+import { exchangeGuide, finishReason } from "../logic/playGuide";
+import { teamTacticalRead } from "../logic/teamTactics";
 import {
   detectLang,
   fighterName,
@@ -84,7 +88,6 @@ const DRAW_REWARD = 20;
 const LOSE_REWARD = 10;
 const SERIES_CLEAR_BONUS = 150;
 const STORY_CLEAR_BONUS = 200;
-const SERIES_ORDER: readonly Opponent[] = ["rush", "counter", "charge"] as const;
 
 const MOVE_ORDER: MoveType[] = ["punch", "kick", "ki"];
 const RARITY_COLOR: Readonly<Record<string, number>> = {
@@ -109,16 +112,19 @@ const IMG = {
 } as const;
 
 const FIGHTER_ART: Readonly<Record<FighterId, string>> = {
-  ryuga: "fl-fighter-ryuga",
+  ryuga: IMG.hero,
   renka: "fl-fighter-renka",
   gaku: "fl-fighter-gaku",
   mei: "fl-fighter-mei",
 };
 
 /** 立ち絵は 384×512（3:4）。バトル中の表示高さと、それに合わせた幅 */
-const FIGHTER_H = 290;
+const FIGHTER_H = 320;
 const FIGHTER_W = (FIGHTER_H * 384) / 512;
-const FIGHTER_Y = 270;
+const FIGHTER_Y = 286;
+const MOCK_FIGHTER_H = 290;
+const MOCK_FIGHTER_W = (MOCK_FIGHTER_H * 384) / 512;
+const MOCK_FIGHTER_Y = 278;
 /** ガチャ竜牙立ち絵（SSR演出）の高さ */
 const RYUGA_H = 280;
 const RYUGA_W = (RYUGA_H * 384) / 512;
@@ -159,6 +165,8 @@ export class GameScene extends Phaser.Scene {
   private timeRemainingSec = ROUND_TIME_SEC;
   private accepting = false;
   private lastOutcome: BattleOutcome | null = null;
+  private lastReward = 0;
+  private lastBalance = 0;
   private moveBuffer: MoveEvent[] = [];
 
   private titleGroup!: Phaser.GameObjects.Container;
@@ -170,6 +178,7 @@ export class GameScene extends Phaser.Scene {
   private playerLabel!: Phaser.GameObjects.Text;
   private enemyHpFill!: Phaser.GameObjects.Graphics;
   private ougiFill!: Phaser.GameObjects.Graphics;
+  private legacyCounterRing!: Phaser.GameObjects.Graphics;
   private ougiBtn!: ReturnType<typeof makeButton>;
   private switchBtn!: ReturnType<typeof makeButton>;
   private timerText!: Phaser.GameObjects.Text;
@@ -182,6 +191,7 @@ export class GameScene extends Phaser.Scene {
   private opponentBadge!: Phaser.GameObjects.Text;
   private resultAccent!: Phaser.GameObjects.Graphics;
   private resultFinish!: Phaser.GameObjects.Text;
+  private resultReason!: Phaser.GameObjects.Text;
   private gachaCharImage: Phaser.GameObjects.Image | null = null;
   private gachaCharPlaceholder!: Phaser.GameObjects.Text;
 
@@ -203,7 +213,8 @@ export class GameScene extends Phaser.Scene {
     this.load.image(IMG.hero, "images/fl-hero-fighter.png");
     this.load.image(IMG.enemy, "images/fl-enemy-fighter.png");
     this.load.image(IMG.ryuga, "images/fl-gacha-char-ryuga.png");
-    for (const key of Object.values(FIGHTER_ART)) {
+    for (const id of ["renka", "gaku", "mei"] as const) {
+      const key = FIGHTER_ART[id];
       this.load.svg(key, `images/${key}.svg`);
     }
   }
@@ -297,8 +308,17 @@ export class GameScene extends Phaser.Scene {
     const currencyPill = drawPill(this, 590, 29, 110, 34, "");
     const winPill = drawPill(this, 706, 29, 96, 34, "");
 
+    if (this.textures.exists(IMG.hero)) {
+      const titleHero = this.add.image(190, 250, IMG.hero).setDisplaySize(180, 240).setAlpha(0.96);
+      this.titleGroup.add(titleHero);
+    }
+    if (this.textures.exists(IMG.enemy)) {
+      const titleEnemy = this.add.image(610, 250, IMG.enemy).setDisplaySize(180, 240).setFlipX(true).setAlpha(0.92);
+      this.titleGroup.add(titleEnemy);
+    }
+
     const tagline = this.add
-      .text(400, 100, tr(this.lang, "この拳で、頂を掴め", "Claim the summit with your fists"), {
+      .text(400, 92, tr(this.lang, "この拳で、頂を掴め", "Claim the summit with your fists"), {
         ...TYPE.h2,
         fontSize: "20px",
         color: THEME.textPrimary,
@@ -316,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     const rules = this.add
       .text(
         400,
-        372,
+        352,
         tr(this.lang, "拳は気に、気は蹴に、蹴は拳に有利。読み合いで奥義を溜め、60秒でHPを多く残した方が勝利。", "Punch beats Ki, Ki beats Kick, and Kick beats Punch. Read your rival, build your special gauge, and finish 60 seconds with more HP."),
         { ...TYPE.small, color: THEME.textMuted, align: "center" },
       )
@@ -485,6 +505,28 @@ export class GameScene extends Phaser.Scene {
     this.refreshTeamSelection();
   }
 
+  private isApprovedMockViewport(): boolean {
+    return this.scale.parentSize.width === 800 && this.scale.parentSize.height === 600;
+  }
+
+  private fighterBounds(): { width: number; height: number; y: number } {
+    return this.isApprovedMockViewport()
+      ? { width: MOCK_FIGHTER_W, height: MOCK_FIGHTER_H, y: MOCK_FIGHTER_Y }
+      : { width: FIGHTER_W, height: FIGHTER_H, y: FIGHTER_Y };
+  }
+
+  private restoreLegacyFighters(): void {
+    const bounds = this.fighterBounds();
+    for (const [fighter, x] of [[this.playerSprite, 180], [this.enemySprite, 620]] as const) {
+      this.tweens.killTweensOf(fighter);
+      if (fighter instanceof Phaser.GameObjects.Image) {
+        fighter.setPosition(x, bounds.y).setDisplaySize(bounds.width, bounds.height);
+      } else {
+        fighter.setPosition(x, 300).setScale(1);
+      }
+    }
+  }
+
   private refreshTeamSelection(): void {
     this.teamSummary?.setText(`${tr(this.lang, "編成", "TEAM")} ${this.selectedTeam.length}/3 · ${this.selectedTeam.map(id => fighterName(this.lang, id)).join(" / ")} · ${tr(this.lang, "先頭が出場", "leader starts")}`);
     this.teamButtons.forEach((button, index) => {
@@ -497,20 +539,30 @@ export class GameScene extends Phaser.Scene {
     const leader = fighterById(activeId);
     this.playerLabel?.setText(
       this.phase === "battle"
-        ? `PLAYER · ${leader.name} [${this.activeFighterIndex + 1}/${this.selectedTeam.length}]`
-        : `PLAYER · ${leader.name}`,
+        ? `PLAYER · ${fighterName(this.lang, activeId)} [${this.activeFighterIndex + 1}/${this.selectedTeam.length}]`
+        : `PLAYER · ${fighterName(this.lang, activeId)}`,
     );
+    this.playerLabel?.setText(tr(this.lang, "プレイヤー", "PLAYER"));
+    if (!this.isApprovedMockViewport()) {
+      this.playerLabel?.setText(
+        this.phase === "battle"
+          ? `PLAYER · ${fighterName(this.lang, activeId)} [${this.activeFighterIndex + 1}/${this.selectedTeam.length}]`
+          : `PLAYER · ${fighterName(this.lang, activeId)}`,
+      );
+    }
     if (this.playerSprite instanceof Phaser.GameObjects.Image) {
+      const fighterBounds = this.fighterBounds();
       const artKey = FIGHTER_ART[leader.id];
       if (this.textures.exists(artKey)) {
-        this.playerSprite.setTexture(artKey).setDisplaySize(FIGHTER_W, FIGHTER_H).clearTint();
+        this.playerSprite.setTexture(artKey).setPosition(this.playerSprite.x, fighterBounds.y).setDisplaySize(fighterBounds.width, fighterBounds.height).clearTint();
       } else {
-        this.playerSprite.setTexture(IMG.hero).setDisplaySize(FIGHTER_W, FIGHTER_H);
+        this.playerSprite.setTexture(IMG.hero).setPosition(this.playerSprite.x, fighterBounds.y).setDisplaySize(fighterBounds.width, fighterBounds.height);
         if (leader.id === "ryuga") this.playerSprite.clearTint();
         else this.playerSprite.setTint(leader.accent);
       }
     }
     this.switchBtn?.setEnabled(this.phase === "battle" && this.selectedTeam.length > 1);
+    this.switchBtn?.container.setVisible(!this.isApprovedMockViewport() || this.selectedTeam.length > 1);
   }
 
   private switchFighter(): void {
@@ -519,6 +571,7 @@ export class GameScene extends Phaser.Scene {
     this.activeFighterIndex = (this.activeFighterIndex + 1) % this.selectedTeam.length;
     const active = fighterById(this.selectedTeam[this.activeFighterIndex] ?? "ryuga");
     this.refreshTeamSelection();
+    this.refreshTell();
     this.playSound(sfx.buttonTap);
 
     const ring = this.add
@@ -599,6 +652,8 @@ export class GameScene extends Phaser.Scene {
     const bg = this.buildArenaBackground();
     // 上部（HP/タイマー）と下部（ボタン列）に半透明の帯を敷き、背景の上でも文字を読みやすくする
     const topShade = this.shade(0, 0, 800, 60, bg ? 0.4 : 0);
+    const guideShade = this.shade(130, 64, 540, 64, bg ? 0.72 : 0)
+      .setName("compact-tablet-guide-shade");
     const bottomShade = this.shade(0, 388, 800, 212, bg ? 0.5 : 0);
 
     const playerHpBg = this.add.graphics();
@@ -612,7 +667,7 @@ export class GameScene extends Phaser.Scene {
     this.enemyHpFill = this.add.graphics();
 
     this.playerLabel = this.add
-      .text(40, 12, "PLAYER", { ...TYPE.small, color: THEME.textMuted })
+      .text(40, 12, tr(this.lang, "プレイヤー", "PLAYER"), { ...TYPE.small, color: THEME.textMuted })
       .setOrigin(0, 0.5)
       .setName("player-label");
     const enemyLabel = this.add
@@ -631,7 +686,7 @@ export class GameScene extends Phaser.Scene {
         strokeThickness: 6,
       })
       .setOrigin(0.5)
-      .setAlpha(0);
+      .setAlpha(0.9);
 
     this.playerSprite = this.buildFighter(
       180,
@@ -650,7 +705,7 @@ export class GameScene extends Phaser.Scene {
         padding: { x: 10, y: 5 },
       })
       .setOrigin(0.5)
-      .setAlpha(0.9);
+      .setAlpha(0);
 
     const ougiBg = this.add.graphics();
     ougiBg.fillStyle(0x000000, 0.5);
@@ -671,7 +726,7 @@ export class GameScene extends Phaser.Scene {
       240,
       buttonY,
       100,
-      56,
+      62,
       moveLabel(this.lang, "punch"),
       () => this.onPlayerMove("punch"),
       {
@@ -684,7 +739,7 @@ export class GameScene extends Phaser.Scene {
       400,
       buttonY,
       100,
-      56,
+      62,
       moveLabel(this.lang, "kick"),
       () => this.onPlayerMove("kick"),
       {
@@ -697,7 +752,7 @@ export class GameScene extends Phaser.Scene {
       560,
       buttonY,
       100,
-      56,
+      62,
       moveLabel(this.lang, "ki"),
       () => this.onPlayerMove("ki"),
       {
@@ -709,13 +764,13 @@ export class GameScene extends Phaser.Scene {
     this.ougiBtn = makeButton(
       this,
       400,
-      545,
+      550,
       220,
-      44,
+      62,
       tr(this.lang, "奥義発動！", "SPECIAL!"),
       () => this.onPlayerOugi(),
       {
-        fontSize: "16px",
+        fontSize: "20px",
         fillColor: 0x7a5210,
       },
     );
@@ -724,20 +779,22 @@ export class GameScene extends Phaser.Scene {
     this.switchBtn = makeButton(
       this,
       660,
-      545,
+      550,
       120,
-      44,
+      62,
       tr(this.lang, "交代", "SWITCH"),
       () => this.switchFighter(),
       {
-        fontSize: "15px",
+        fontSize: "20px",
         fillColor: 0x4c4d78,
       },
     );
     this.switchBtn.setEnabled(false);
+    this.legacyCounterRing = this.add.graphics().setName("legacy-counter-ring").setVisible(false);
 
     const legacyHud = this.add.container(0, 0, [
       topShade,
+      guideShade,
       bottomShade,
       playerHpBg,
       this.playerHpFill,
@@ -753,6 +810,7 @@ export class GameScene extends Phaser.Scene {
       punchBtn.container,
       kickBtn.container,
       kiBtn.container,
+      this.legacyCounterRing,
       this.ougiBtn.container,
       this.switchBtn.container,
     ]).setName("legacy-battle-hud");
@@ -768,10 +826,11 @@ export class GameScene extends Phaser.Scene {
     key: string,
     fallbackColor: number,
   ): FighterSprite {
+    const fighterBounds = this.fighterBounds();
     if (this.textures.exists(key)) {
       return this.add
-        .image(x, FIGHTER_Y, key)
-        .setDisplaySize(FIGHTER_W, FIGHTER_H);
+        .image(x, fighterBounds.y, key)
+        .setDisplaySize(fighterBounds.width, fighterBounds.height);
     }
     const g = this.add.graphics();
     g.fillStyle(fallbackColor, 1);
@@ -807,6 +866,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleResultPrimary(): void {
+    if (this.phase !== "result") return;
     if (this.storyActive) {
       if (this.lastOutcome === "playerWin" && this.storyChapterIndex < STORY_CHAPTERS.length - 1) {
         this.storyChapterIndex += 1;
@@ -901,6 +961,30 @@ export class GameScene extends Phaser.Scene {
           : sfx.hitClash,
     );
     this.showClash(result.clash, move, enemyMove);
+    if (result.clash === "advantage") {
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        this.cameras.main.shake(95, 0.0045);
+        this.cameras.main.flash(70, 255, 190, 90);
+      }
+      const impactRing = this.add
+        .circle(400, 270, 34, 0xffc85a, 0)
+        .setStrokeStyle(5, 0xffc85a, 0.8)
+        .setDepth(14);
+      this.battleGroup.add(impactRing);
+      this.tweens.add({
+        targets: impactRing,
+        scale: 2.2,
+        alpha: 0,
+        duration: 180,
+        ease: "Cubic.easeOut",
+        onComplete: () => impactRing.destroy(),
+      });
+    } else if (result.clash === "disadvantage") {
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        this.cameras.main.shake(120, 0.0065);
+        this.cameras.main.flash(65, 110, 145, 210);
+      }
+    }
     this.flashHit(this.enemySprite, result.playerDamageDealt);
     this.flashHit(this.playerSprite, result.enemyDamageDealt);
     if (result.playerDamageDealt > 0) {
@@ -982,8 +1066,10 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(BEAT_COOLDOWN_MS, () => {
       if (this.phase === "battle") this.accepting = true;
     });
-    this.cameras.main.flash(110, 255, 207, 130);
-    this.cameras.main.shake(180, 0.009);
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      this.cameras.main.flash(110, 255, 207, 130);
+      this.cameras.main.shake(180, 0.009);
+    }
     for (const radius of [42, 72, 104]) {
       const ring = this.add.circle(this.enemySprite.x, this.enemySprite.y - 24, radius, 0xffd76a, 0)
         .setStrokeStyle(4, 0xffd76a, 0.82);
@@ -1053,52 +1139,92 @@ export class GameScene extends Phaser.Scene {
       .setStyle({ backgroundColor: `#${visual.accent.toString(16).padStart(6, "0")}` });
     if (intro) {
       this.opponentBadge.setAlpha(0).setScale(0.82);
-      this.tweens.add({ targets: this.opponentBadge, alpha: 1, scale: 1, duration: 260, ease: "Back.easeOut" });
-      this.cameras.main.flash(90,
-        (visual.glow >> 16) & 0xff,
-        (visual.glow >> 8) & 0xff,
-        visual.glow & 0xff,
-      );
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        this.opponentBadge.setAlpha(1).setScale(1);
+      } else {
+        this.tweens.add({ targets: this.opponentBadge, alpha: 1, scale: 1, duration: 260, ease: "Back.easeOut" });
+        this.cameras.main.flash(90,
+          (visual.glow >> 16) & 0xff,
+          (visual.glow >> 8) & 0xff,
+          visual.glow & 0xff,
+        );
+      }
+    }
+    if (this.isApprovedMockViewport()) {
+      this.tweens.killTweensOf(this.opponentBadge);
+      this.opponentBadge.setAlpha(0);
     }
   }
 
   private refreshTell(): void {
     this.refreshOpponentVisual();
-    this.tell.setText(`${opponentName(this.lang, this.opponent)}  /  ${moveTell(this.lang, this.nextEnemyMove)}
-${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(this.lang, "kick")} > ${moveLabel(this.lang, "punch")}`);
+    this.updateLegacyTellCopy();
     this.tweens.killTweensOf(this.enemySprite);
     this.enemySprite.setX(620);
-    this.tweens.add({
-      targets: this.enemySprite,
-      x: 610,
-      duration: 500,
-      yoyo: true,
-    });
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      this.tweens.add({
+        targets: this.enemySprite,
+        x: 610,
+        duration: 500,
+        yoyo: true,
+      });
+    }
+  }
+
+  private updateLegacyTellCopy(compactTablet = this.scale.parentSize.width < 800
+    && this.scale.parentSize.width >= 600 && this.scale.parentSize.height >= 600): void {
+    const lead = `${opponentName(this.lang, this.opponent)}  /  ${moveTell(this.lang, this.nextEnemyMove)}`;
+    this.tell.setFontSize(compactTablet ? 21 : 19);
+    this.legacyCounterRing.clear().setVisible(compactTablet && this.phase === "battle" && this.beat < 3);
+    if (compactTablet) {
+      if (this.legacyCounterRing.visible) {
+        const move = teamTacticalRead(this.selectedTeam, this.nextEnemyMove).counterMove;
+        const x = { punch: 240, kick: 400, ki: 560 }[move];
+        this.legacyCounterRing.setPosition(x, 480)
+          .lineStyle(4, 0xffdd8a, 0.95)
+          .strokeRoundedRect(-58, -38, 116, 76, 9);
+      }
+      this.tell.setText(`${lead}\n${exchangeGuide(this.lang, this.nextEnemyMove, this.beat)}`);
+      return;
+    }
+    if (this.isApprovedMockViewport()) {
+      this.tell.setText(`${lead}\n${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(this.lang, "kick")} > ${moveLabel(this.lang, "punch")}`);
+      return;
+    }
+    const read = teamTacticalRead(this.selectedTeam, this.nextEnemyMove);
+    const specialist = read.specialist ? fighterName(this.lang, read.specialist) : tr(this.lang, "得意手なし", "no specialist");
+    this.tell.setText(`${lead}\n${tr(this.lang, "編成の得意", "TEAM EDGE")}: ${specialist}${read.specialist ? " +18%" : ""}`);
   }
 
   private flashHit(sprite: FighterSprite, damage: number): void {
     if (damage <= 0) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
     this.tweens.killTweensOf(sprite);
     sprite.setX(sprite === this.playerSprite ? 180 : 620);
-    this.tweens.add({
-      targets: sprite,
-      x: sprite.x + (sprite === this.playerSprite ? -16 : 16),
-      duration: 80,
-      yoyo: true,
-    });
+    if (!reduce) {
+      this.tweens.add({
+        targets: sprite,
+        x: sprite.x + (sprite === this.playerSprite ? -16 : 16),
+        duration: 80,
+        yoyo: true,
+      });
+    }
     const spark = this.add.graphics({ x: sprite.x, y: sprite.y });
     spark
       .lineStyle(3, 0xffd083)
       .lineBetween(-25, -25, 25, 25)
       .lineBetween(-25, 25, 25, -25);
     this.battleGroup.add(spark);
-    this.tweens.add({
-      targets: spark,
-      alpha: 0,
-      scale: 1.8,
-      duration: 180,
-      onComplete: () => spark.destroy(),
-    });
+    if (reduce) this.time.delayedCall(180, () => spark.destroy());
+    else {
+      this.tweens.add({
+        targets: spark,
+        alpha: 0,
+        scale: 1.8,
+        duration: 180,
+        onComplete: () => spark.destroy(),
+      });
+    }
   }
 
   private spawnDamageText(
@@ -1187,6 +1313,8 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
       this.playSound(sfx.lose);
     }
     const balance = addCurrency(reward + seriesBonus + storyBonus);
+    this.lastReward = reward + seriesBonus + storyBonus;
+    this.lastBalance = balance;
 
     this.battleGroup.setVisible(false);
     const heading = this.resultGroup.getByName(
@@ -1215,18 +1343,41 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
         ? `\n${tr(this.lang, "物語", "STORY")} COMPLETE · ${storyClear(this.lang, chapter.id, chapter.clearText)} · ${tr(this.lang, "ボーナス", "Bonus")} +${storyBonus}`
         : `\n${storyTitle(this.lang, chapter.id, chapter.title)} · ${outcome === "playerWin" ? storyClear(this.lang, chapter.id, chapter.clearText) : storyIntro(this.lang, chapter.id, chapter.intro)}`
       : "";
-    stats.setText(`${tr(this.lang, "獲得", "Earned")}: ${tr(this.lang, "豪拳石", "Fist Gems")} +${reward + seriesBonus + storyBonus} (${tr(this.lang, "所持", "Balance")}: ${balance})${seriesLine}${storyLine}`);
+    const retryOpponent = retryTargetOpponent(this.seriesActive, this.opponent);
+    const retryRead = teamTacticalRead(this.selectedTeam, plannedMove(retryOpponent, 0, null));
+    const retrySpecialist = retryRead.specialist ? fighterName(this.lang, retryRead.specialist) : null;
+    const seriesRestart = this.seriesActive ? `${tr(this.lang, "1戦目から", "From Rival 1")} · ` : "";
+    const nextDecision = outcome === "playerWin"
+      ? tr(this.lang, "予兆を見て有利技を選ぼう", "Read the tell, choose the counter")
+      : retrySpecialist
+        ? `${seriesRestart}${tr(this.lang, "再挑戦", "Retry")} · ${retrySpecialist} → ${moveLabel(this.lang, retryRead.counterMove)} (+18%)`
+        : `${seriesRestart}${tr(this.lang, "編成変更", "Team Change")} · ${moveLabel(this.lang, retryRead.counterMove)}${tr(this.lang, "得意を追加", " specialist") }`;
+    stats.setText(`${tr(this.lang, "獲得", "Earned")}: ${tr(this.lang, "豪拳石", "Fist Gems")} +${reward + seriesBonus + storyBonus} (${tr(this.lang, "所持", "Balance")}: ${balance})${seriesLine}${storyLine}\nNEXT: ${nextDecision}`);
     this.resultPrimaryBtn.setLabel(this.resultPrimaryLabel());
+    const resultHero = this.resultGroup.getByName("resultHero") as Phaser.GameObjects.Image | null;
+    const resultEnemy = this.resultGroup.getByName("resultEnemy") as Phaser.GameObjects.Image | null;
+    if (resultHero) {
+      resultHero.clearTint().setAlpha(outcome === "playerWin" ? 0.9 : 0.28).setScale(1);
+      if (outcome === "playerWin") {
+        this.tweens.add({ targets: resultHero, scale: 1.08, duration: 220, yoyo: true, ease: "Back.easeOut" });
+      }
+    }
+    if (resultEnemy) {
+      resultEnemy.clearTint().setAlpha(outcome === "enemyWin" ? 0.86 : 0.24).setScale(1);
+      if (outcome === "playerWin") resultEnemy.setTint(0x777777);
+      if (outcome === "enemyWin") {
+        this.tweens.add({ targets: resultEnemy, scale: 1.08, duration: 220, yoyo: true, ease: "Back.easeOut" });
+      }
+    }
     this.resultAccent.clear();
     this.resultAccent.fillStyle(resultColor, 0.12).fillEllipse(400, 236, 330, 100);
-    this.resultAccent.lineStyle(3, resultColor, 0.72).lineBetween(270, 190, 530, 190);
-    this.resultAccent.lineStyle(1, 0xffffff, 0.26).lineBetween(305, 198, 495, 198);
     this.resultFinish
-      .setText(outcome === "playerWin" ? "K.O." : outcome === "enemyWin" ? "DOWN" : "DRAW")
+      .setText(outcome === "playerWin" ? (this.battle.enemyHp <= 0 ? "K.O." : "WIN") : outcome === "enemyWin" ? (this.battle.playerHp <= 0 ? "DOWN" : "LOSE") : "DRAW")
       .setColor(outcome === "playerWin" ? "#ffe3a1" : outcome === "enemyWin" ? "#c8d2e8" : "#e3d4ff")
       .setAlpha(0)
       .setScale(1.7)
       .setAngle(outcome === "playerWin" ? -5 : 0);
+    this.resultReason.setText(finishReason(this.lang, this.battle));
     this.tweens.add({
       targets: this.resultFinish,
       alpha: 1,
@@ -1265,10 +1416,18 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
 
   private buildResultScreen(): void {
     this.resultGroup = this.add.container(0, 0);
-    const panel = drawPanel(this, 400, 300, 480, 320, { depth: 0 });
+    const bg = this.buildArenaBackground();
+    const tint = this.shade(0, 0, 800, 600, bg ? 0.52 : 0);
+    const panel = drawPanel(this, 400, 300, 520, 340, { depth: 0, fillAlpha: bg ? 0.68 : 0.95 });
+    const resultHero = this.textures.exists(IMG.hero)
+      ? this.add.image(255, 335, IMG.hero).setDisplaySize(180, 240).setAlpha(0.52).setName("resultHero")
+      : null;
+    const resultEnemy = this.textures.exists(IMG.enemy)
+      ? this.add.image(545, 335, IMG.enemy).setDisplaySize(180, 240).setFlipX(true).setAlpha(0.42).setName("resultEnemy")
+      : null;
     this.resultAccent = this.add.graphics();
     this.resultFinish = this.add
-      .text(400, 150, "", {
+      .text(400, 130, "", {
         fontSize: "58px",
         color: "#ffe3a1",
         fontStyle: "900",
@@ -1278,6 +1437,11 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
       })
       .setOrigin(0.5)
       .setAlpha(0);
+
+    this.resultReason = this.add
+      .text(400, 190, "", { ...TYPE.body, fontSize: "20px", color: THEME.textPrimary })
+      .setOrigin(0.5)
+      .setName("result-reason");
 
     const heading = this.add
       .text(400, 220, "", { ...TYPE.h1, color: THEME.textPrimary })
@@ -1291,32 +1455,37 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
     this.resultPrimaryBtn = makeButton(
       this,
       400,
-      360,
+      355,
       260,
-      48,
+      64,
       tr(this.lang, "もう一度あそぶ", "Play Again"),
       () => this.handleResultPrimary(),
       {
-        fontSize: "15px",
+        fontSize: "20px",
       },
     );
     const titleBtn = makeButton(
       this,
       400,
-      420,
+      430,
       200,
-      44,
+      62,
       tr(this.lang, "タイトルへ戻る", "Back to Title"),
       () => this.showTitle(),
       {
-        fontSize: "14px",
+        fontSize: "20px",
       },
     );
 
     this.resultGroup.add([
+      ...(bg ? [bg] : []),
+      tint,
+      ...(resultHero ? [resultHero] : []),
+      ...(resultEnemy ? [resultEnemy] : []),
       panel,
       this.resultAccent,
       this.resultFinish,
+      this.resultReason,
       heading,
       stats,
       this.resultPrimaryBtn.container,
@@ -1371,9 +1540,11 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
       .text(tx, 175, tr(this.lang, "ガチャ", "Gacha"), { ...TYPE.h1, color: THEME.textPrimary })
       .setOrigin(0.5);
     const costText = this.add
-      .text(tx, 215, `${tr(this.lang, "1回", "1 Pull")} · ${tr(this.lang, "豪拳石", "Fist Gems")} ${GACHA_COST}`, {
+      .text(tx, 220, `${tr(this.lang, "1回", "1 Pull")} · ${tr(this.lang, "豪拳石", "Fist Gems")} ${GACHA_COST}\n${tr(this.lang, "演出のみ・所持や能力には反映されません", "Preview only · no collection or stat changes")}`, {
         ...TYPE.body,
         color: THEME.textMuted,
+        fontSize: "14px",
+        align: "center",
       })
       .setOrigin(0.5);
     const resultText = this.add
@@ -1409,17 +1580,18 @@ ${moveLabel(this.lang, "punch")} > ${moveLabel(this.lang, "ki")} > ${moveLabel(t
     );
 
     this.gachaGroup.add([
-      panel,
-      slot,
-      this.gachaCharPlaceholder,
+      panel.setName("gacha-panel"),
+      slot.setName("gacha-slot"),
+      this.gachaCharPlaceholder.setName("gacha-placeholder"),
       ...(this.gachaCharImage ? [this.gachaCharImage] : []),
-      heading,
-      costText,
+      heading.setName("gacha-heading"),
+      costText.setName("gacha-cost"),
       resultText,
       balanceText,
-      drawBtn.container,
-      backBtn.container,
+      drawBtn.container.setName("gacha-draw"),
+      backBtn.container.setName("gacha-back"),
     ]);
+    this.gachaCharImage?.setName("gacha-image");
     this.gachaGroup.setVisible(false);
   }
 

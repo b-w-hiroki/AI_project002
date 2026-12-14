@@ -1,21 +1,28 @@
+import { withSaveLock } from "./logic/saveLock";
+import { claimStorage, claimReward } from "./logic/claimStorage";
 import Phaser from "phaser";
 import { deriveStats, dominantFaction, initialKarma, FACTION_LABEL, type Faction, type KarmaRequest, type KarmaState } from "./logic/karma";
 import { GameScene } from "./scenes/GameScene";
 import { PORTRAIT_BLUEPRINT } from "./portraitBlueprint";
 import { requestOutcome } from "./logic/requestOutcome";
-import { addTotalEvaluation, loadBestStage, loadTotalEvaluation } from "./logic/progress";
+import { hasUnavailableProgress, loadBestStage, loadTotalEvaluation } from "./logic/progress";
 import { formatLeague, leagueSnapshot } from "./logic/league";
-import { advanceRaid, attackRaid, loadRaid, raidDamage, raidReward, saveRaid } from "./logic/raid";
+import { scoreDisplay } from "./logic/scoreDisplay";
+import { attackRaid, loadRaid, raidDamage, raidReward, saveRaid } from "./logic/raid";
 import type { Encounter } from "./logic/encounter";
 import { DEITIES, type Deity } from "./logic/legend";
+import { replayPrompt, summarizeJourney } from "./logic/journeySummary";
 import { outcomeArtKey } from "./outcomeArt";
 import { loadOutcome } from "./outcomeLoader";
 
 type SceneMethod = (this: Phaser.Scene, ...args: unknown[]) => unknown;
 type MethodTable = Record<string, SceneMethod | undefined>;
 type Runtime = Phaser.Scene & {
+  lang?: "ja" | "en";
+  reportSubmitting?: boolean;
   phase?: "title" | "karma" | "reaction" | "encounter" | "battle" | "report" | "final" | "transition";
   stage?: number;
+  runEvaluation?: number;
   karma?: KarmaState;
   currentRequest?: KarmaRequest | null;
   homeRequest?: KarmaRequest;
@@ -25,6 +32,8 @@ type Runtime = Phaser.Scene & {
   artError?: boolean;
   journeyPending?: boolean;
   journeyError?: boolean;
+  homeInformation?: { title: string; description: string };
+  raidPanel?: { lastAction: string };
   lastOutcome?: ReturnType<typeof requestOutcome>;
   choiceHistory?: Array<{ year: number; outcome: ReturnType<typeof requestOutcome> }>;
 };
@@ -36,6 +45,7 @@ type MockUi = {
   landscapeTitle?: Phaser.GameObjects.Container;
   landscapeFinal?: Phaser.GameObjects.Container;
   landscapeJourney?: Phaser.GameObjects.Container;
+  portraitJourney?: Phaser.GameObjects.Container;
   yearText: Phaser.GameObjects.Text;
   requestTitle: Phaser.GameObjects.Text;
   requestText: Phaser.GameObjects.Text;
@@ -54,6 +64,7 @@ const HOME_BG_KEY = "kq-bg-capital-home-v3";
 const HERO_BACK_KEY = "kq-hero-warrior-back";
 const ELDER_KEY = "kq-npc-elder";
 const HERO_DIALOGUE_KEY = "kq-dialogue-hero-v1";
+const APPROVED_AVATAR_KEY = "kq-approved-avatar-visible";
 const DIALOGUE_BG_KEY = "kq-bg-dialogue-arcade-v1";
 const REQUESTER_ART = {
   warrior: "kq-dialogue-warrior-v3", merchant: "kq-dialogue-merchant-v1",
@@ -198,31 +209,41 @@ function buildRaidModal(
   const panelH = portrait ? 560 : 382;
   requestCard(scene, modal, cx, cy, panelW, panelH);
   text(scene, modal, cx, portrait ? 152 : 66, "異界の魔王襲来", portrait ? 30 : 28, "#35281e", "900");
-  const boss = text(scene, modal, cx, portrait ? 216 : 118, "", portrait ? 23 : 22, "#5b2334", "900");
+  const boss = text(scene, modal, cx, portrait ? 216 : 118, "", 22, "#5b2334", "900").setStroke("#5b2334", 0);
   const detail = text(scene, modal, cx, portrait ? 290 : 184, "", portrait ? 20 : 19, "#43382e", "700", portrait ? 330 : 560);
   const hpBg = scene.add.graphics();
   const hpFill = scene.add.graphics();
   modal.add([hpBg, hpFill]);
-  const actionResult = text(scene, modal, cx, portrait ? 425 : 278, "", portrait ? 18 : 17, "#7c3d2a", "800", portrait ? 330 : 520);
+  const actionResult = text(scene, modal, cx, portrait ? 425 : 278, "", portrait ? 18 : 17, "#7c3d2a", "800", portrait ? 330 : 520).setStroke("#7c3d2a", 0);
 
-  let lastAction = "";
+  let actionPending = false;
+  let displayedBoss: { level: number; defeated: boolean } | undefined;
+  const storageError = () => {
+    scene.raidPanel = undefined;
+    modal.setVisible(false);
+    scene.homeInformation = { title: "保存できません", description: "レイドを中断しました。\n保存設定・空き容量を\n確認してお試しください。" };
+  };
   const refresh = () => {
-    const state = loadRaid(localStorage);
-    const stats = deriveStats(scene.karma ?? initialKarma());
-    const preview = raidDamage(stats);
-    const ratio = state.maxHp > 0 ? Phaser.Math.Clamp(state.hp / state.maxHp, 0, 1) : 0;
-    boss.setText(`異界魔王 Lv.${state.level}  ·  撃破 ${state.defeats}`);
-    detail.setText(
-      `HP ${state.hp} / ${state.maxHp}\n` +
-      `現在の勇者なら 1回 約${preview} ダメージ\n` +
-      `撃破報酬: 評価 +${raidReward(state)}`,
-    );
-    hpBg.clear().fillStyle(0x3a2c31, 1)
-      .fillRoundedRect(cx - (portrait ? 150 : 245), portrait ? 356 : 235, portrait ? 300 : 490, 18, 9);
-    hpFill.clear().fillStyle(state.hp <= 0 ? 0xd5ad60 : 0xa93b4c, 1)
-      .fillRoundedRect(cx - (portrait ? 150 : 245), portrait ? 356 : 235, (portrait ? 300 : 490) * ratio, 18, 9);
-    actionLabel?.setText(state.hp <= 0 ? `評価 +${raidReward(state)} を受け取る` : "魔王へ攻撃");
-    actionResult.setText(lastAction);
+    try {
+      const state = loadRaid(claimStorage);
+      displayedBoss = { level: state.level, defeated: state.hp <= 0 };
+      const stats = deriveStats(scene.karma ?? initialKarma());
+      const preview = raidDamage(stats);
+      const ratio = state.maxHp > 0 ? Phaser.Math.Clamp(state.hp / state.maxHp, 0, 1) : 0;
+      boss.setText(`異界魔王 Lv.${scoreDisplay(state.level)}  ·  撃破 ${scoreDisplay(state.defeats)}`);
+      detail.setText(
+        `HP ${scoreDisplay(state.hp)} / ${scoreDisplay(state.maxHp)}\n` +
+        `現在の勇者なら 1回 約${scoreDisplay(preview)} ダメージ\n` +
+        `撃破報酬: 評価 +${scoreDisplay(raidReward(state))}`,
+      );
+      hpBg.clear().fillStyle(0x3a2c31, 1)
+        .fillRoundedRect(cx - (portrait ? 150 : 245), portrait ? 356 : 235, portrait ? 300 : 490, 18, 9);
+      hpFill.clear();
+      if (ratio > 0) hpFill.fillStyle(0xa93b4c, 1)
+        .fillRoundedRect(cx - (portrait ? 150 : 245), portrait ? 356 : 235, (portrait ? 300 : 490) * ratio, 18, 9);
+      actionLabel?.setText(actionPending ? "保存待ち…" : state.hp <= 0 ? `評価 +${scoreDisplay(raidReward(state))} を受け取る` : "魔王へ攻撃");
+      actionResult.setText(scene.raidPanel?.lastAction ?? "");
+    } catch { storageError(); }
   };
 
   const actionLabel = button(
@@ -234,24 +255,38 @@ function buildRaidModal(
     portrait ? 72 : 62,
     "魔王へ攻撃",
     0x981d25,
-    () => {
-      const state = loadRaid(localStorage);
-      if (state.hp <= 0) {
-        const reward = raidReward(state);
-        addTotalEvaluation(reward);
-        const next = advanceRaid(state);
-        saveRaid(localStorage, next);
-        lastAction = `評価 +${reward} 獲得。Lv.${next.level} が出現！`;
-        scene.cameras.main.flash(180, 232, 196, 102);
-      } else {
-        const result = attackRaid(state, deriveStats(scene.karma ?? initialKarma()));
-        saveRaid(localStorage, result.next);
-        lastAction = result.defeated
-          ? `-${result.damage}  魔王撃破！`
-          : `-${result.damage} ダメージ`;
-        scene.cameras.main.shake(120, 0.004);
+    async () => {
+      if (actionPending || !displayedBoss) return;
+      actionPending = true;
+      actionLabel.setText("保存待ち…");
+      const expected = displayedBoss;
+      const panelAtPress = scene.raidPanel;
+      try {
+        await withSaveLock(() => {
+          if (scene.phase !== "title" || scene.raidPanel !== panelAtPress) return;
+          const state = loadRaid(claimStorage);
+          if (state.level !== expected.level || (state.hp <= 0) !== expected.defeated) return;
+          if (state.hp <= 0) {
+            if (hasUnavailableProgress()) throw new Error("Progress is session-only");
+            const claimed = claimReward();
+            if (!claimed) return;
+            const { reward, next } = claimed;
+            scene.raidPanel = { lastAction: `評価 +${scoreDisplay(reward)} 獲得。Lv.${scoreDisplay(next.level)} が出現！` };
+            scene.cameras.main.flash(180, 232, 196, 102);
+          } else {
+            const result = attackRaid(state, deriveStats(scene.karma ?? initialKarma()));
+            saveRaid(claimStorage, result.next);
+            scene.raidPanel = { lastAction: result.defeated
+              ? `-${scoreDisplay(result.damage)}  魔王撃破！`
+              : `-${scoreDisplay(result.damage)} ダメージ` };
+            scene.cameras.main.shake(120, 0.004);
+          }
+        });
+      } catch { if (scene.raidPanel === panelAtPress) storageError(); }
+      finally {
+        actionPending = false;
+        if (scene.raidPanel) refresh();
       }
-      refresh();
     },
     undefined,
     false,
@@ -265,16 +300,26 @@ function buildRaidModal(
     portrait ? 64 : 52,
     "王都へ戻る",
     0x0758a4,
-    () => modal.setVisible(false),
+    () => { scene.raidPanel = undefined; modal.setVisible(false); },
     undefined,
     false,
   );
 
   modal.setData("refreshRaid", refresh);
+  let displayed: Runtime["raidPanel"];
+  parent.setData("refreshRaidPanel", () => {
+    const current = scene.raidPanel;
+    modal.setVisible(!!current);
+    // Storage and HP graphics only need refreshing when the raid changes,
+    // including a change made in the other orientation.
+    if (current && current !== displayed) refresh();
+    displayed = current;
+  });
   modal.setData("showRaid", () => {
-    lastAction = "";
+    scene.homeInformation = undefined;
+    scene.raidPanel = { lastAction: "" };
     refresh();
-    modal.setVisible(true);
+    modal.setVisible(!!scene.raidPanel);
   });
   parent.add(modal);
   return modal;
@@ -427,6 +472,32 @@ function metricChip(scene: Phaser.Scene, root: Phaser.GameObjects.Container, x: 
   return text(scene, root, x + 29, y, value, 22, "#17663f", "900").setStroke("#17663f", 0).setName(`stat-value:${label}`);
 }
 
+function cancelOnInterruption(scene: Runtime, target: Phaser.GameObjects.GameObject, cancel: () => void): void {
+  scene.scale.on(Phaser.Scale.Events.RESIZE, cancel);
+  scene.game.events.on(Phaser.Core.Events.BLUR, cancel);
+  scene.game.events.on(Phaser.Core.Events.HIDDEN, cancel);
+  target.once(Phaser.GameObjects.Events.DESTROY, () => {
+    scene.scale.off(Phaser.Scale.Events.RESIZE, cancel);
+    scene.game.events.off(Phaser.Core.Events.BLUR, cancel);
+    scene.game.events.off(Phaser.Core.Events.HIDDEN, cancel);
+  });
+}
+
+/** Custom selection zones use the same pointer ownership as the framed CTA. */
+function ownedTap(scene: Runtime, zone: Phaser.GameObjects.Zone, action: () => void): void {
+  let owner: number | undefined;
+  cancelOnInterruption(scene, zone, () => { owner = undefined; });
+  zone.on("pointerdown", (pointer: Phaser.Input.Pointer) => { owner ??= pointer.id; });
+  zone.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+    if (owner === pointer.id) owner = undefined;
+  });
+  zone.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+    if (owner !== pointer.id) return;
+    owner = undefined;
+    action();
+  });
+}
+
 function button(
   scene: Runtime,
   root: Phaser.GameObjects.Container,
@@ -439,10 +510,12 @@ function button(
   onClick: () => void,
   detail?: string,
   lockAfterAction = true,
+  hitHeight = height,
 ): Phaser.GameObjects.Text {
   const g = scene.add.graphics();
-  let armed = false;
+  let pressedPointer: number | undefined;
   let processing = false;
+  let busy = false;
   const outline = (inset: number) => {
     const l = x - width / 2 + inset, r = x + width / 2 - inset;
     const t = y - height / 2 + inset, b = y + height / 2 - inset;
@@ -459,10 +532,16 @@ function button(
     g.fillStyle(base, 1).fillPoints(outline(4), true);
     const top = state === "pressed" ? base : blue ? 0x1974af : 0xa63142;
     const left = x - width / 2 + 14, upper = y - height / 2 + 5;
+    // Canvas ignores gradient styles, so provide the enamel face and edge
+    // lighting explicitly. Keep pressed feedback visible in both renderers.
+    const canvas = scene.game.renderer.type === Phaser.CANVAS;
+    if (canvas) g.fillStyle(top, 1);
     g.fillGradientStyle(top, top, base, base, 1).fillRect(left, upper, width - 28, height - 10);
     // Enamel reflection and a recessed lower edge give the metal rim depth.
+    if (canvas) g.fillStyle(0xbdeaff, state === "pressed" ? 0.06 : 0.14);
     g.fillGradientStyle(0xbdeaff, 0xbdeaff, top, top, 0.22, 0.22, 0, 0)
       .fillRect(left, upper, width - 28, 13);
+    if (canvas) g.fillStyle(0x071322, 0.3);
     g.fillGradientStyle(0x071322, 0x071322, 0x071322, 0x071322, 0, 0, 0.6, 0.6)
       .fillRect(left, y + height / 2 - 22, width - 28, 17);
     g.lineStyle(4, blue ? 0x2c9dda : 0xcb4b53, 0.2).strokePoints(outline(7), true);
@@ -472,7 +551,7 @@ function button(
     g.lineStyle(1, 0x6192b4, blue ? 0.7 : 0.15).strokePoints(outline(8), true);
     ornament(g, x - width / 2 + 2, y - height / 2 + 2, width - 4, height - 4);
     if (state === "focus") g.lineStyle(2, 0xffffff, 0.72).strokePoints(outline(8), true);
-    if (state === "processing") g.fillStyle(0x071017, 0.44).fillPoints(outline(5), true);
+    if (busy || state === "processing") g.fillStyle(0x071017, 0.44).fillPoints(outline(5), true);
     // Small gold corner flourishes, matching the mock's inset metalwork.
     for (const side of [-1, 1]) {
       const edge = x + side * (width / 2 - 13);
@@ -503,20 +582,42 @@ function button(
   root.add(g);
   const labelText = text(scene, root, detail ? x + 12 : x, detail ? y - 13 : y, label, 26, "#fffaf0", "900", detail ? width - 106 : width - 70).setStroke("#091420", 1);
   if (detail) labelText.setData("detailText", text(scene, root, x, y + 19, detail, 19, "#eadfca", "700", width - 76).setStroke("#091420", 0));
-  const zone = scene.add.zone(x, y, width, height).setName(`cta:${label}`).setInteractive({ useHandCursor: true });
+  const zone = scene.add.zone(x, y, width, Math.max(height, hitHeight)).setName(`cta:${label}`).setInteractive({ useHandCursor: true });
   root.add(zone);
-  zone.on("pointerover", () => { if (!processing) paint("focus"); });
-  zone.on("pointerdown", () => { if (!processing) { armed = true; paint("pressed"); } });
-  zone.on("pointerup", () => {
-    if (!armed || processing) return;
-    armed = false;
+  labelText.setData("setBusy", (value: boolean) => {
+    if (busy === value) return;
+    busy = value;
+    pressedPointer = undefined;
+    zone.input!.enabled = !value;
+    paint(value ? "processing" : "idle");
+  });
+  zone.on("pointerover", () => { if (pressedPointer === undefined && !processing && !busy) paint("focus"); });
+  zone.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+    if (pressedPointer === undefined && !processing && !busy) {
+      pressedPointer = pointer.id;
+      paint("pressed");
+    }
+  });
+  zone.on("pointerup", (pointer: Phaser.Input.Pointer) => {
+    if (pressedPointer !== pointer.id || processing || busy) return;
+    pressedPointer = undefined;
     processing = true;
     paint("processing");
     onClick();
     if (!lockAfterAction) { processing = false; paint("idle"); return; }
     scene.time.delayedCall(280, () => { processing = false; paint("idle"); });
   });
-  zone.on("pointerout", () => { armed = false; if (!processing) paint("idle"); });
+  zone.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+    if (pressedPointer !== undefined && pressedPointer !== pointer.id) return;
+    pressedPointer = undefined;
+    if (!processing && !busy) paint("idle");
+  });
+  const cancelPress = () => {
+    pressedPointer = undefined;
+    if (!processing && !busy) paint("idle");
+  };
+  // Resizing or leaving the window must not leave a pending click behind.
+  cancelOnInterruption(scene, zone, cancelPress);
   return labelText;
 }
 
@@ -546,28 +647,130 @@ function soundSetting(scene: Runtime, root: Phaser.GameObjects.Container, x: num
   return control;
 }
 
+// Both orientations render one open panel. Keep content, not display objects,
+// in shared state so closing or rotating cannot resurrect the other layout.
+function homeInformationState(
+  scene: Runtime,
+  root: Phaser.GameObjects.Container,
+  modal: Phaser.GameObjects.Container,
+  render: (title: string, description: string) => void,
+  refreshControls: () => void,
+) {
+  let rendered: Runtime["homeInformation"];
+  root.setData("refreshInformation", () => {
+    const current = scene.homeInformation;
+    modal.setVisible(!!current);
+    if (current && current !== rendered) render(current.title, current.description);
+    if (current && root.visible) refreshControls();
+    rendered = current;
+  });
+  return {
+    show: (title: string, description: string) => {
+      scene.raidPanel = undefined;
+      scene.homeInformation = { title, description };
+      (root.getData("refreshInformation") as () => void)();
+    },
+    close: () => { scene.homeInformation = undefined; modal.setVisible(false); },
+  };
+}
+
+function leagueTable(scene: Runtime, modal: Phaser.GameObjects.Container, portrait: boolean): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0).setName("league-table").setVisible(false);
+  modal.add(root);
+  const cx = portrait ? 225 : 400;
+  const left = portrait ? 59 : 132;
+  const right = portrait ? 391 : 668;
+  const top = portrait ? 276 : 132;
+  const rowHeight = 28;
+  const summary = text(scene, root, cx, portrait ? 238 : 98, "", portrait ? 20 : 22, "#43382e", "800");
+  const ink = scene.add.graphics(); root.add(ink);
+  const rows = Array.from({ length: 7 }, (_, i) => {
+    const y = top + i * rowHeight;
+    return {
+      rank: text(scene, root, left, y, "", 20, "#43382e", "700").setOrigin(0, 0.5),
+      name: text(scene, root, left + 50, y, "", 20, "#43382e", "700").setOrigin(0, 0.5),
+      rating: text(scene, root, right, y, "", 20, "#43382e", "700").setOrigin(1, 0.5),
+    };
+  });
+  const next = text(scene, root, cx, portrait ? 483 : 330, "", 20, "#43382e", "800");
+  root.setData("refresh", () => {
+    const snapshot = leagueSnapshot(loadTotalEvaluation(), loadBestStage());
+    summary.setText(`${snapshot.tier} LEAGUE · Rating ${scoreDisplay(snapshot.rating)}`);
+    ink.clear();
+    snapshot.entries.forEach((entry, i) => {
+      const row = rows[i];
+      if (!row) return;
+      const y = top + i * rowHeight;
+      if (entry.self) {
+        ink.fillStyle(0xd8e8ed, 1).fillRoundedRect(left - 9, y - 13, right - left + 18, 26, 3);
+        ink.lineStyle(1, 0x8a6726, 0.8).strokeRoundedRect(left - 9, y - 13, right - left + 18, 26, 3);
+      } else ink.lineStyle(1, 0xb79451, 0.22).lineBetween(left - 8, y + 14, right + 8, y + 14);
+      const color = entry.self ? "#123f59" : "#43382e";
+      row.rank.setText(`${i + 1}位`).setColor(color);
+      row.name.setText(entry.self ? "あなた / カイト" : entry.name).setColor(color);
+      row.rating.setText(scoreDisplay(entry.rating)).setColor(color);
+    });
+    next.setText(snapshot.rank === 1 ? "現在トップ！ 首位を守ろう" : `次の順位まで あと ${snapshot.nextGap}`);
+  });
+  return root;
+}
+
+// Preserve the exact request wording while keeping trailing punctuation
+// with its sentence. Only known copy gets an intentional phrase break.
+const HOME_REQUEST_LINES: Record<string, string> = {
+  "鉄が足りなくて剣が作れない…": "鉄が足りなくて\n剣が作れない…",
+  "魔物が恐ろしくて行商できない…": "魔物が恐ろしくて\n行商できない…",
+  "関所の通行料をまけてほしい…": "関所の通行料を\nまけてほしい…",
+  "金が足りなくて酒が飲めないぜ…": "金が足りなくて\n酒が飲めないぜ…",
+  "魔法の研究に魔石がほしいのです…": "魔法の研究に\n魔石がほしいのです…",
+};
+
 function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(6100).setVisible(false);
   cover(scene, root, HOME_BG_KEY);
   const shade = scene.add.graphics();
   shade.fillGradientStyle(0x07141b, 0x07141b, 0x07141b, 0x07141b, 0.03, 0.03, 0.04, 0.04).fillRect(0, 0, 450, 800);
   root.add(shade);
-  hudPlate(scene, root, 108, 45, 184, 66);
-  bustWindow(scene, root, HERO_DIALOGUE_KEY, 22, 18, 52, 54, 0.6);
-  text(scene, root, 134, 34, "カイト", 24, "#ffffff", "900").setStroke("#091420", 1);
-  text(scene, root, 134, 60, "旅する剣士", 18, "#fff2c4", "700").setStroke("#091420", 0);
-  // Keep progress visible without competing with the hero and request card.
-  hudPlate(scene, root, 332, 40, 204, 48);
-  text(scene, root, 332, 31, `評価 ${loadTotalEvaluation()} · 最高 ${loadBestStage()}年`, 16, "#fff2c4", "900").setStroke("#091420", 1);
-  text(scene, root, 332, 51, "王都ルナディス", 14, "#fff6dd", "700").setStroke("#091420", 0);
+  // Chapter header and live status row mirror the approved home hierarchy.
+  // Do not draw the superseded compact header underneath: Canvas renderers
+  // can expose it through the chapter's gradient and show stale progress.
+  const chapter = scene.add.graphics();
+  // Canvas ignores gradient styles. Seed an opaque fill so the header keeps
+  // its contrast there; WebGL replaces this style with the gradient below.
+  chapter.fillStyle(0x07131e, 1);
+  chapter.fillGradientStyle(0x07131e, 0x18374c, 0x07131e, 0x102a3e, 1, 1, 1, 1)
+    .fillRoundedRect(12, 12, 426, 100, 10);
+  chapter.lineStyle(2, 0xd5ad60, 0.96).strokeRoundedRect(12, 12, 426, 100, 10);
+  chapter.lineStyle(1, 0xffe4a0, 0.45).strokeRoundedRect(17, 17, 416, 90, 7);
+  chapter.fillStyle(0xd5ad60, 1).fillPoints([
+    new Phaser.Math.Vector2(48, 22), new Phaser.Math.Vector2(78, 54),
+    new Phaser.Math.Vector2(48, 86), new Phaser.Math.Vector2(18, 54),
+  ], true);
+  chapter.fillStyle(0x18374c, 1).fillPoints([
+    new Phaser.Math.Vector2(48, 28), new Phaser.Math.Vector2(72, 54),
+    new Phaser.Math.Vector2(48, 80), new Phaser.Math.Vector2(24, 54),
+  ], true);
+  root.add(chapter);
+  text(scene, root, 48, 54, "1", 31, "#fff3ce", "900");
+  text(scene, root, 110, 42, "王都ホーム", 30, "#ffffff", "900").setOrigin(0, 0.5).setStroke("#091420", 2);
+  text(scene, root, 112, 78, "美しい王都を拠点に、世界の人々と出会う", 15, "#fff2c4", "700", 300).setOrigin(0, 0.5).setStroke("#091420", 0);
+  hudPlate(scene, root, 108, 151, 184, 66);
+  text(scene, root, 134, 140, "カイト", 24, "#ffffff", "900").setStroke("#091420", 1);
+  text(scene, root, 134, 166, "旅する剣士", 18, "#fff2c4", "700").setStroke("#091420", 0);
+  hudPlate(scene, root, 332, 132, 204, 34);
+  const totalEvaluation = text(scene, root, 332, 132, `累計評価 ${scoreDisplay(loadTotalEvaluation())}`, 21, "#fff2c4", "900").setName("home-total-evaluation").setStroke("#091420", 1);
+  hudPlate(scene, root, 332, 181, 190, 58);
+  const bestStage = text(scene, root, 332, 165, `最高到達 ${loadBestStage()}年`, 21, "#fff2c4", "900").setName("home-best-stage").setStroke("#091420", 1);
+  text(scene, root, 332, 190, "王都ルナティス", 16, "#fff6dd", "700").setName("home-capital").setStroke("#091420", 0);
+
   const rail = scene.add.graphics();
-  rail.fillStyle(0x08131d, 0.82).fillRoundedRect(12, 108, 62, 338, 8);
-  rail.lineStyle(1.5, 0xe0bb69, 0.72).strokeRoundedRect(12, 108, 62, 338, 8);
-  rail.fillGradientStyle(0x79643f, 0x08131d, 0x79643f, 0x08131d, 0.18, 0, 0.18, 0).fillRect(15, 116, 16, 318);
-  for (const y of [180, 249, 318, 387]) rail.lineStyle(1, 0xb79451, 0.4).lineBetween(23, y, 71, y);
+  rail.fillStyle(0x08131d, 0.82).fillRoundedRect(12, 214, 62, 456, 8);
+  rail.lineStyle(1.5, 0xe0bb69, 0.72).strokeRoundedRect(12, 214, 62, 456, 8);
+  rail.fillGradientStyle(0x79643f, 0x08131d, 0x79643f, 0x08131d, 0.18, 0, 0.18, 0).fillRect(15, 222, 16, 438);
+  for (const y of [302, 390, 478, 566]) rail.lineStyle(1, 0xb79451, 0.4).lineBetween(23, y, 71, y);
   root.add(rail);
-  for (const [index, label] of ["案内", "依頼", "仲間", "持ち物", "図鑑"].entries()) {
-    const y = 125 + index * 69;
+  for (const [index, label] of ["メニュー", "依頼", "仲間", "持ち物", "図鑑"].entries()) {
+    const y = 241 + index * 88;
     const ink = scene.add.graphics().lineStyle(2, 0xf4dfaa, 1).fillStyle(0xf4dfaa, 1);
     if (index === 0) for (const dy of [-8, 0, 8]) ink.lineBetween(27, y + dy, 51, y + dy);
     if (index === 1) {
@@ -589,33 +792,43 @@ function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
         ink.lineBetween(39 + side * 3, y + dy, 39 + side * 10, y + dy - 2);
     }
     if (index === 2) { ink.fillCircle(39, y - 8, 6); ink.fillRoundedRect(31, y, 16, 13, 5); ink.fillCircle(26, y - 5, 4); ink.fillCircle(52, y - 5, 4); }
-    if (index === 3) { ink.strokeRoundedRect(26, y - 5, 26, 21, 3); ink.strokeRoundedRect(33, y - 12, 12, 10, 3); }
+    // The unavailable inventory uses its status in the icon slot.
     root.add(ink.setX(8));
-    text(scene, root, 47, y + 25, label, 16, "#fff3ce", "800").setStroke("#091420", 0);
+    text(scene, root, 47, y + 25, label, 20, "#fff3ce", "800").setStroke("#091420", 0);
   }
-  text(scene, root, 330, 180, "この世界の\n物語は、", 30, "#35281e", "900", 200);
-  text(scene, root, 322, 237, "あなたの選択から。", 22, "#35281e", "900", 228);
+  text(scene, root, 330, 286, "この世界の\n物語は、", 30, "#35281e", "900", 200);
+  text(scene, root, 322, 353, "あなたの選択から。", 22, "#35281e", "900", 228);
   // The home mock shows a close foreground hero, with the lower body behind HUD.
-  const homeHero = fitted(scene, root, HERO_BACK_KEY, 150, 565, 480, 634);
-  registerHeroKarmaVisual(scene, root, homeHero, 150, 470, 310, 450, 132, 318);
-  hudPlate(scene, root, 186, 581, 314, 38);
-  text(scene, root, 186, 581, "新しい依頼が届いています", 21, "#ffffff", "900").setStroke("#091420", 1);
-  requestCard(scene, root, 225, 656, 414, 112);
-  requesterPortrait(scene, root, 31, 618, 82, 78, true);
-  const homeRequestTitle = text(scene, root, 260, 629, "", 21, "#3c2a1e", "900");
-  const homeRequestBody = text(scene, root, 263, 674, "", 21, "#43382e", "700", 276);
+  const homeHero = fitted(scene, root, HERO_BACK_KEY, 150, 770, 480, 634);
+  registerHeroKarmaVisual(scene, root, homeHero, 150, 650, 330, 440, 142, 475);
+  hudPlate(scene, root, 186, 621, 314, 38);
+  const requestStatus = text(scene, root, 186, 621, "新しい依頼が届いています", 21, "#ffffff", "900").setStroke("#091420", 1);
+  requestCard(scene, root, 225, 682, 414, 92);
+  requesterPortrait(scene, root, 31, 648, 72, 66, true);
+  const homeRequestTitle = text(scene, root, 260, 655, "", 20, "#3c2a1e", "900").setName("home-request-title");
+  const homeRequestBody = text(scene, root, 263, 694, "", 21, "#43382e", "700", 276).setName("home-request-body");
   root.setData("refreshRequest", () => {
+    totalEvaluation.setText(`累計評価 ${scoreDisplay(loadTotalEvaluation())}`);
+    bestStage.setText(`最高到達 ${loadBestStage()}年`);
+    (root.getData("refreshInformation") as () => void)();
+    (root.getData("refreshRaidPanel") as () => void)();
     (root.getData("refreshRequester") as (request?: KarmaRequest) => void)(scene.homeRequest);
     homeRequestTitle.setText(scene.homeRequest ? FACTION_LABEL[scene.homeRequest.faction] : "新しい依頼");
-    if (scene.journeyPending) homeRequestTitle.setText("旅の準備中…");
-    else if (scene.journeyError) homeRequestTitle.setText("読込失敗・押して再試行");
-    homeRequestBody.setText(scene.homeRequest?.text ?? "王都であなたの決断を待っています。");
+    requestStatus.setText(scene.journeyPending ? "旅の準備中…" : scene.journeyError ? "読込失敗・依頼を押して再試行" : "新しい依頼が届いています");
+    requestStatus.setFontSize(scene.journeyError ? 18 : 21);
+    const requestCopy = scene.homeRequest?.text ?? "王都であなたの決断を待っています。";
+    homeRequestBody
+      .setFontSize(requestCopy.length > 44 ? 15 : requestCopy.length > 30 ? 18 : 21)
+      .setLineSpacing(requestCopy.length > 30 ? 2 : 5)
+      .setText(HOME_REQUEST_LINES[requestCopy] ?? requestCopy);
   });
-  text(scene, root, 418, 657, "›", 34, "#8a6726", "900");
+  text(scene, root, 418, 682, "›", 34, "#8a6726", "900");
   const nav = scene.add.graphics();
   nav.fillStyle(0x07131e, 0.9).fillRect(8, 734, 434, 58);
   nav.fillGradientStyle(0x314451, 0x314451, 0x07131e, 0x07131e, 0.48).fillRect(10, 737, 430, 52);
   nav.lineStyle(1.5, 0xe2bd6b, 0.68).lineBetween(10, 734, 440, 734);
+  // The current tab must remain visibly selected when Canvas skips gradients.
+  if (scene.game.renderer.type === Phaser.CANVAS) nav.fillStyle(0x254b65, 0.82);
   nav.fillGradientStyle(0x254b65, 0x254b65, 0x102c52, 0x102c52, 0.82).fillRect(18, 740, 68, 40);
   nav.lineStyle(1.5, 0xe2bd6b, 0.8).lineBetween(24, 784, 80, 784);
   for (const divider of [94, 180, 270, 356]) {
@@ -635,22 +848,22 @@ function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
     icons.fillCircle(225 + dx, dx === 0 ? 738 : 742, dx === 0 ? 5 : 4);
     icons.fillRoundedRect(220 + dx, dx === 0 ? 746 : 750, 10, dx === 0 ? 14 : 10, 3);
   }
-  icons.strokeRoundedRect(387, 741, 26, 20, 3).strokeRoundedRect(394, 733, 12, 12, 4);
+  // The unavailable shop uses its status in the icon slot.
   root.add(icons);
   // Availability is visible before opening the explanatory modal.
-  for (const [x, y] of [[47, 332], [400, 746]] as const) {
-    root.add(scene.add.graphics().fillStyle(0x07131e, 0.9).fillRoundedRect(x - 24, y - 9, 48, 18, 4));
-    text(scene, root, x, y, "準備中", 12, "#d8c9ab", "700").setStroke("#091420", 0);
+  for (const [x, y] of [[47, 505], [400, 746]] as const) {
+    root.add(scene.add.graphics().fillStyle(0x07131e, 0.9).fillRoundedRect(x - 34, y - 12, 68, 24, 4));
+    text(scene, root, x, y, "準備中", 20, "#d8c9ab", "700").setStroke("#091420", 0);
   }
   for (const [i, label] of ["王都", "ワールド", "キャラ", "リーグ", "ショップ"].entries()) {
-    text(scene, root, [52, 135, 225, 315, 400][i] ?? 225, 775, label, 16, "#fff0c8", "800").setStroke("#091420", 0);
+    text(scene, root, [52, 135, 225, 315, 400][i] ?? 225, 775, label, 20, "#fff0c8", "800").setStroke("#091420", 0);
   }
+  // Keep the approved avatar in the live player card's reserved portrait slot.
+  fitted(scene, root, APPROVED_AVATAR_KEY, 48, 151, 52, 52)?.setName("approved-home-avatar");
   screenFrame(scene, root);
-  const start = scene.add.zone(225, 660, 420, 112).setInteractive({ useHandCursor: true });
-  let startArmed = false;
-  start.on("pointerdown", () => { startArmed = true; });
-  start.on("pointerout", () => { startArmed = false; });
-  start.on("pointerup", () => { if (startArmed) { startArmed = false; invoke(scene, "startRun"); } });
+  const start = scene.add.zone(225, 682, 420, 92).setInteractive({ useHandCursor: true });
+  start.setName("home-start-card");
+  ownedTap(scene, start, () => invoke(scene, "startRun"));
   root.add(start);
 
   const raidModal = buildRaidModal(scene, root, true);
@@ -662,8 +875,11 @@ function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
   const heading = text(scene, modal, 225, 204, "", 30, "#35281e", "900", 340);
   const body = text(scene, modal, 225, 358, "", 23, "#43382e", "700", 330);
   const sound = soundSetting(scene, modal, 225, 475, 56);
-  button(scene, modal, 225, 551, 326, 80, "王都へ戻る", 0x0758a4, () => modal.setVisible(false), undefined, false);
-  const show = (title: string, description: string) => {
+  const league = leagueTable(scene, modal, true);
+  const { show, close } = homeInformationState(scene, root, modal, (title, description) => {
+    league.setVisible(title === "勇者リーグ");
+    body.setVisible(title !== "勇者リーグ");
+    if (league.visible) (league.getData("refresh") as () => void)();
     sound.setVisible(title === "冒険の案内");
     (sound.getData("refresh") as () => void)();
     heading.setText(title);
@@ -672,27 +888,26 @@ function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
       .setLineSpacing(title === "勇者リーグ" ? 2 : 5)
       .setText(description);
     modal.setVisible(true);
-  };
+  }, () => (sound.getData("refresh") as () => void)());
+  button(scene, modal, 225, 551, 326, 80, "王都へ戻る", 0x0758a4, close, undefined, false);
   const character = () => {
     const stats = deriveStats(scene.karma ?? initialKarma());
     show("カイトの能力", `攻撃力  ${stats.atk}    防御力  ${stats.def}\n体力  ${stats.hp}    魔力  ${stats.magic}\n\n依頼への選択が\n勇者を育てます。`);
   };
   const routes = [
-    () => modal.setVisible(false),
+    close,
     () => (raidModal.getData("showRaid") as () => void)(),
     character,
     () => show("勇者リーグ", formatLeague(leagueSnapshot(loadTotalEvaluation(), loadBestStage()))),
     () => show("ショップ", "現在は利用できません。\n\n購入なしで冒険を進められます。"),
   ];
-  const addRoute = (x: number, y: number, w: number, h: number, action: () => void) => {
-    const hit = scene.add.zone(x, y, w, h).setInteractive({ useHandCursor: true });
-    let armed = false;
-    hit.on("pointerdown", () => { armed = true; });
-    hit.on("pointerout", () => { armed = false; });
-    hit.on("pointerup", () => { if (armed) { armed = false; action(); } });
+  const addRoute = (x: number, y: number, w: number, h: number, name: string, action: () => void, available = true) => {
+    const hit = scene.add.zone(x, y, w, h).setName(name).setInteractive({ useHandCursor: available });
+    // Match primary actions: release to confirm; dragging or interruption cancels.
+    ownedTap(scene, hit, action);
     root.add(hit);
   };
-  routes.forEach((route, i) => addRoute(51 + i * 87, 758, 85, 68, route));
+  routes.forEach((route, i) => addRoute(51 + i * 87, 758, 85, 68, `home-nav:${i}`, route, i !== 4));
   const railRoutes = [
     () => show("冒険の案内", "依頼カードを押して出発。\n依頼への返答を選び、\n世界の反応を確認します。\n\n選択は指を離したときに確定。"),
     () => invoke(scene, "startRun"),
@@ -700,7 +915,8 @@ function buildTitle(scene: Runtime): Phaser.GameObjects.Container {
     () => show("持ち物", "持ち物の管理は\n現在は利用できません。\n\n装備なしで冒険を開始できます。"),
     () => show("四つの派閥", "戦士・商人・荒くれ・魔術師\n\n依頼に応じると派閥の力が増し、\n勇者の能力に反映されます。"),
   ];
-  railRoutes.forEach((route, i) => addRoute(47, 137 + i * 69, 76, 66, route));
+  railRoutes.forEach((route, i) => addRoute(47, 253 + i * 88, 76, 82, `home-rail:${i}`, route));
+  root.bringToTop(raidModal);
   root.add(modal);
   return root;
 }
@@ -712,6 +928,7 @@ function buildChoice(scene: Runtime): Pick<MockUi, "choiceRoot" | "yearText" | "
   shade.fillStyle(0x071017, 0.14).fillRect(0, 0, 450, 800);
   root.add(shade);
   const heading = scene.add.graphics();
+  heading.fillStyle(0x07131e, 0.9);
   heading.fillGradientStyle(0x07131e, 0x07131e, 0x07131e, 0x07131e, 0.97, 0.97, 0, 0).fillRect(8, 8, 434, 76);
   heading.lineStyle(1, 0xd5ad60, 0.6).lineBetween(32, 67, 418, 67);
   root.add(heading);
@@ -738,7 +955,7 @@ function buildChoice(scene: Runtime): Pick<MockUi, "choiceRoot" | "yearText" | "
   const requestTitle = text(scene, root, 290, 111, "", 20, "#35281e", "900", 270);
   const requestText = text(scene, root, 290, 193, "", 22, "#352f29", "700", 264).setAlign("left");
   const acceptLabel = button(scene, root, 225, 598, 382, 80, "食料を支援する", 0x0758a4, () => invoke(scene, "onKarmaChoice", true), "依頼者の力になる");
-  button(scene, root, 225, 694, 382, 80, "支援を断る", 0x981d25, () => invoke(scene, "onKarmaChoice", false), "他の三派閥がそれぞれ +1");
+  root.setData("declineLabel", button(scene, root, 225, 694, 382, 80, "支援を断る", 0x981d25, () => invoke(scene, "onKarmaChoice", false), "他の三派閥がそれぞれ +1"));
   text(scene, root, 225, 766, "「どんな選択にも、意味がある」", 17, "#fff3d0", "700");
   screenFrame(scene, root);
   return { choiceRoot: root, yearText, requestTitle, requestText, acceptLabel };
@@ -761,8 +978,8 @@ function buildLandscapeChoice(scene: Runtime): NonNullable<MockUi["landscapeChoi
   const requestText = text(scene, root, 591, 157, "", 24, "#352f29", "700", 338).setAlign("left");
   const acceptLabel = button(scene, root, 591, 301, 382, 80, "依頼を引き受ける", 0x0758a4,
     () => invoke(scene, "onKarmaChoice", true), "依頼者の力になる");
-  button(scene, root, 591, 397, 382, 80, "支援を断る", 0x981d25,
-    () => invoke(scene, "onKarmaChoice", false), "他の三派閥がそれぞれ +1");
+  root.setData("declineLabel", button(scene, root, 591, 397, 382, 80, "支援を断る", 0x981d25,
+    () => invoke(scene, "onKarmaChoice", false), "他の三派閥がそれぞれ +1"));
   const frame = scene.add.graphics().lineStyle(2, 0xe3bd69, 0.96).strokeRoundedRect(8, 8, 374, 434, 10);
   ornament(frame, 8, 8, 374, 434);
   root.add(frame);
@@ -821,7 +1038,11 @@ function buildReaction(scene: Runtime, landscape = false): Pick<MockUi, "reactio
   }
   const width = landscape ? 350 : 434;
   const lighting = scene.add.graphics();
-  lighting.fillGradientStyle(0x061522, 0x061522, 0x061522, 0x061522, 0.94, 0.94, 0, 0).fillRect(8, 8, width, 120);
+  if (scene.game.renderer.type === Phaser.CANVAS) {
+    lighting.fillStyle(0x061522, 0.94).fillRect(8, 8, width, 33);
+  } else {
+    lighting.fillGradientStyle(0x061522, 0x061522, 0x061522, 0x061522, 0.94, 0.94, 0, 0).fillRect(8, 8, width, 120);
+  }
   lighting.lineStyle(1, 0xe0bb69, 0.8).lineBetween(landscape ? 72 : 114, 84, landscape ? 294 : 336, 84);
   screen.add(lighting);
   text(scene, screen, landscape ? 183 : 225, 29, "", 18, "#f4dfaa", "800").setStroke("#091420", 1).setName("reactionYear");
@@ -832,6 +1053,8 @@ function buildReaction(scene: Runtime, landscape = false): Pick<MockUi, "reactio
     [headingX + 146, 61], [headingX + 132, 81], [headingX - 132, 81],
   ].map(([x, y]) => new Phaser.Math.Vector2(x, y));
   banner.fillStyle(0xa77b36, 1).fillPoints(bannerShape, true);
+  // Canvas ignores gradient commands; provide a light gold face behind dark lettering.
+  if (scene.game.renderer.type === Phaser.CANVAS) banner.fillStyle(0xf6dda1, 1);
   banner.fillGradientStyle(0xf6dda1, 0xf6dda1, 0xc69a53, 0xc69a53, 1).fillRect(headingX - 127, 44, 254, 34);
   banner.lineStyle(1, 0xffedba, 1).strokePoints(bannerShape, true);
   screen.add(banner);
@@ -899,7 +1122,7 @@ function buildFinal(scene: Runtime): Phaser.GameObjects.Container {
   const pageRules = scene.add.graphics();
   pageRules.lineStyle(1, 0xb79451, 0.65).strokeRect(36, 138, 152, 158);
   // One continuous journal page: rules separate entries without nesting cards.
-  for (const y of [119, 315, 402]) {
+  for (const y of [119, 293, 412]) {
     pageRules.lineStyle(1, 0xb79451, 0.55).lineBetween(46, y, 404, y);
     pageRules.fillStyle(0xb79451, 0.8).fillPoints([
       new Phaser.Math.Vector2(225, y - 4), new Phaser.Math.Vector2(229, y),
@@ -909,11 +1132,20 @@ function buildFinal(scene: Runtime): Phaser.GameObjects.Container {
   root.add(pageRules);
   const eventTitle = text(scene, root, 304, 154, "", 22, "#35281e", "900", 204).setName("chronicleTitle");
   const eventBody = text(scene, root, 304, 244, "", 21, "#43382e", "700", 200).setAlign("left").setName("chronicleBody");
-  const previousTitle = text(scene, root, 225, 343, "", 21, "#35281e", "900", 350);
-  const recordCount = text(scene, root, 225, 381, "", 21, "#43382e", "700", 350);
+  const previousTitle = text(scene, root, 225, 311, "", 21, "#35281e", "900", 350)
+    .setName("chroniclePreviousTitle");
+  const recordCount = text(scene, root, 225, 354, "", 21, "#43382e", "700", 350)
+    .setName("chronicleRecordCount");
+  const replayHint = text(scene, root, 225, 398, "", 20, "#6a4a2a", "800", 350)
+    .setName("chronicleReplayHint");
   artWindow(scene, root, BG_KEY, 34, 412, 382, 108);
   const cityShade = scene.add.graphics();
-  cityShade.fillGradientStyle(0x07131e, 0x07131e, 0x07131e, 0x07131e, 0, 0, 0.98, 0.98).fillRect(34, 437, 382, 83);
+  if (scene.game.renderer.type === Phaser.CANVAS) {
+    // Canvas ignores gradient fills; keep the caption legible over sunlit stone.
+    cityShade.fillStyle(0x07131e, 0.88).fillRect(34, 473, 382, 47);
+  } else {
+    cityShade.fillGradientStyle(0x07131e, 0x07131e, 0x07131e, 0x07131e, 0, 0, 0.98, 0.98).fillRect(34, 437, 382, 83);
+  }
   cityShade.lineStyle(1, 0xb79451, 0.65).strokeRect(34, 412, 382, 108);
   root.add(cityShade);
   text(scene, root, 225, 491, "王都ルナディス — 始まりの街", 21, "#fffaf0", "900").setStroke("#091420", 1);
@@ -926,18 +1158,23 @@ function buildFinal(scene: Runtime): Phaser.GameObjects.Container {
     metricChip(scene, root, 264, 633, "体力", "", 0x70529a),
     metricChip(scene, root, 362, 633, "魔力", "", 0xb48727),
   ];
+  const journeyLabel = button(scene, root, 225, 719, 360, 80, "もう一度旅に出る", 0x0758a4, () => invoke(scene, "startRun"), undefined, false);
   root.setData("refreshChronicle", () => {
+    journeyLabel.setText(scene.journeyPending ? "旅の準備中…" : scene.journeyError ? "読み込みを再試行" : "もう一度旅に出る");
+    (journeyLabel.getData("setBusy") as (busy: boolean) => void)(!!scene.journeyPending);
     const history = scene.choiceHistory ?? [];
     const latest = history.at(-1);
     const previous = history.at(-2);
     eventTitle.setText(latest ? `${latest.year}年目\n${latest.outcome.title}` : "旅の記録");
     eventBody.setText(latest?.outcome.body.replace(/\n/g, "") ?? "まだ選択の記録がありません。");
     previousTitle.setText(previous ? `${previous.year}年目 · ${previous.outcome.title}` : "次の旅も、あなたの選択から");
-    recordCount.setText(`この旅で刻んだ選択：${history.length}件`);
+    recordCount.setText(`この旅の評価 ${scoreDisplay(scene.runEvaluation ?? 0)} · 選択${history.length}件`);
+    const summary = summarizeJourney(history);
+    const prompt = replayPrompt(summary);
+    replayHint.setText(scene.lang === "en" ? prompt.en : prompt.shortJa);
     const values = deriveStats(scene.karma ?? initialKarma());
     [values.atk, values.def, values.hp, values.magic].forEach((value, i) => stats[i]?.setText(String(value)));
   });
-  button(scene, root, 225, 719, 360, 80, "もう一度旅に出る", 0x0758a4, () => invoke(scene, "startRun"));
   screenFrame(scene, root);
   return root;
 }
@@ -969,6 +1206,9 @@ function buildLandscapeOverview(scene: Runtime, final: boolean): Phaser.GameObje
   const heading = text(scene, root, 591, 136, "", 23, "#35281e", "900", 338);
   const body = text(scene, root, 591, 218, "", 23, "#43382e", "700", 338);
   const footer = text(scene, root, 591, 302, "", 20, "#43382e", "700", 338);
+  const replayHint = final
+    ? text(scene, root, 591, 329, "", 20, "#6a4a2a", "800", 338).setName("landscape-replay-hint")
+    : undefined;
   if (final) {
     journalEmblem(scene, root, 510, 43);
     root.add(scene.add.graphics().lineStyle(1, 0xb79451, 0.55).lineBetween(420, 288, 762, 288));
@@ -984,31 +1224,36 @@ function buildLandscapeOverview(scene: Runtime, final: boolean): Phaser.GameObje
     heading.setPosition(655, 128).setWordWrapWidth(226, true);
     body.setName("landscape-home-request-body").setPosition(655, 212).setWordWrapWidth(226, true).setFontSize(22);
   }
-  button(scene, root, 591, 397, 382, 80, final ? "もう一度旅に出る" : "依頼を聞く", 0x0758a4,
-    () => invoke(scene, "startRun"));
+  const journeyLabel = button(scene, root, 591, 397, 382, 80, final ? "もう一度旅に出る" : "依頼を聞く", 0x0758a4,
+    () => invoke(scene, "startRun"), undefined, !final);
   const frame = scene.add.graphics().lineStyle(2, 0xe3bd69, 0.96).strokeRoundedRect(8, 8, 374, 434, 10);
   ornament(frame, 8, 8, 374, 434);
   root.add(frame);
   if (!final) buildLandscapeHomeNavigation(scene, root);
   root.setData("refreshOverview", () => {
+    if (!final) (root.getData("refreshInformation") as () => void)();
+    if (!final) (root.getData("refreshRaidPanel") as () => void)();
+    journeyLabel.setText(scene.journeyPending ? "旅の準備中…" : scene.journeyError ? "読み込みを再試行" : final ? "もう一度旅に出る" : "依頼を聞く");
+    (journeyLabel.getData("setBusy") as (busy: boolean) => void)(!!scene.journeyPending);
     if (final) {
       const history = scene.choiceHistory ?? [];
       const latest = history.at(-1), previous = history.at(-2);
       (root.getData("refreshOutcomeArt") as () => void)();
-      status.setText(`この旅で刻んだ選択：${history.length}件`);
+      status.setText(`この旅の評価 ${scoreDisplay(scene.runEvaluation ?? 0)} · 選択${history.length}件`).setName("landscape-run-summary");
       heading.setText(latest ? `${latest.year}年目 · ${latest.outcome.title}` : "旅の記録");
       body.setText(latest?.outcome.body.replace(/\n/g, "") ?? "まだ選択の記録がありません。");
       footer.setText(previous ? `${previous.year}年目 · ${previous.outcome.title}` : "次の旅も、あなたの選択から");
+      const summary = summarizeJourney(history);
+      const prompt = replayPrompt(summary);
+      replayHint?.setText(scene.lang === "en" ? prompt.en : prompt.shortJa);
       const stats = deriveStats(scene.karma ?? initialKarma());
       [stats.atk, stats.def, stats.hp, stats.magic].forEach((value, i) => statValues[i]?.setText(String(value)));
     } else {
       (root.getData("refreshRequester") as (request?: KarmaRequest) => void)(scene.homeRequest);
       status.setText(`最高到達 ${loadBestStage()}年`);
       heading.setText(scene.homeRequest ? FACTION_LABEL[scene.homeRequest.faction] : "新しい依頼");
-      if (scene.journeyPending) heading.setText("旅の準備中…");
-      else if (scene.journeyError) heading.setText("読込失敗・再試行");
       body.setText(scene.homeRequest?.text ?? "王都であなたの決断を待っています。");
-      footer.setText(`累計評価 ${loadTotalEvaluation()}`);
+      footer.setText(`累計評価 ${scoreDisplay(loadTotalEvaluation())}`);
     }
   });
   return root;
@@ -1023,8 +1268,11 @@ function buildLandscapeHomeNavigation(scene: Runtime, root: Phaser.GameObjects.C
   const heading = text(scene, modal, 400, 62, "", 30, "#35281e", "900", 610);
   const body = text(scene, modal, 400, 208, "", 24, "#43382e", "700", 610);
   const sound = soundSetting(scene, modal, 400, 316, 56);
-  button(scene, modal, 400, 385, 326, 64, "王都へ戻る", 0x0758a4, () => modal.setVisible(false), undefined, false);
-  const show = (title: string, value: string) => {
+  const league = leagueTable(scene, modal, false);
+  const { show, close } = homeInformationState(scene, root, modal, (title, value) => {
+    league.setVisible(title === "勇者リーグ");
+    body.setVisible(title !== "勇者リーグ");
+    if (league.visible) (league.getData("refresh") as () => void)();
     heading.setText(title);
     body
       .setFontSize(title === "勇者リーグ" ? 19 : 24)
@@ -1033,9 +1281,10 @@ function buildLandscapeHomeNavigation(scene: Runtime, root: Phaser.GameObjects.C
     modal.setVisible(true);
     sound.setVisible(title === "冒険の案内");
     (sound.getData("refresh") as () => void)();
-  };
+  }, () => (sound.getData("refresh") as () => void)());
+  button(scene, modal, 400, 385, 326, 64, "王都へ戻る", 0x0758a4, close, undefined, false);
   const items: Array<[string, () => void]> = [
-    ["案内", () => show("冒険の案内", "依頼を聞き、返答を選び、世界の反応を確認します。\n結果の「次へ」で冒険が進みます。\n\n選択は指を離したときに確定します。")],
+    ["案内", () => show("冒険の案内", "依頼カードを押して出発。\n依頼への返答を選び、\n世界の反応を確認します。\n\n選択は指を離したときに確定。")],
     ["ワールド", () => (raidModal.getData("showRaid") as () => void)()],
     ["仲間", () => {
       const stats = deriveStats(scene.karma ?? initialKarma());
@@ -1045,22 +1294,104 @@ function buildLandscapeHomeNavigation(scene: Runtime, root: Phaser.GameObjects.C
     ["持ち物", () => show("持ち物", "持ち物の管理は現在は利用できません。\n\n装備なしで冒険を開始できます。")],
     ["リーグ", () => show("勇者リーグ", formatLeague(leagueSnapshot(loadTotalEvaluation(), loadBestStage())))],
     ["ショップ", () => show("ショップ", "現在は利用できません。\n\n購入なしで冒険を進められます。")],
-    ["王都", () => modal.setVisible(false)],
+    ["王都", close],
   ];
   items.forEach(([label, action], i) => {
     const x = 62 + (i % 4) * 88, y = i < 4 ? 348 : 407;
     hudPlate(scene, root, x, y, 80, 48);
     const unavailable = ["持ち物", "ショップ"].includes(label);
-    text(scene, root, x, unavailable ? y - 7 : y, label, 16, "#fff3ce", "800").setStroke("#091420", 0);
+    text(scene, root, x, unavailable ? y - 7 : y, label, 20, "#fff3ce", "800").setStroke("#091420", 0);
     if (unavailable) text(scene, root, x, y + 11, "準備中", 11, "#d8c9ab", "700").setStroke("#091420", 0);
-    const hit = scene.add.zone(x, y, 84, 56).setName(`home-nav-wide:${label}`).setInteractive({ useHandCursor: true });
-    let armed = false;
-    hit.on("pointerdown", () => { armed = true; });
-    hit.on("pointerout", () => { armed = false; });
-    hit.on("pointerup", () => { if (armed) { armed = false; action(); } });
+    const hit = scene.add.zone(x, y, 84, 56).setName(`home-nav-wide:${label}`).setInteractive({ useHandCursor: !unavailable });
+    ownedTap(scene, hit, action);
     root.add(hit);
   });
+  root.bringToTop(raidModal);
   root.add(modal);
+}
+
+function buildPortraitJourney(scene: Runtime): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0).setDepth(6200).setVisible(false);
+  cover(scene, root, HOME_BG_KEY);
+  root.add(scene.add.graphics().fillStyle(0x07131e, 0.55).fillRect(0, 0, 450, 800));
+  // Block underlying controls. GameScene remains the sole owner of progression.
+  root.add(scene.add.zone(225, 400, 450, 800).setInteractive());
+  const battle = scene.add.container(0, 0), report = scene.add.container(0, 0);
+  root.add([battle, report]);
+  hudPlate(scene, battle, 225, 60, 414, 80);
+  const heading = text(scene, battle, 225, 60, "", 30);
+  const hero = fitted(scene, battle, HERO_DIALOGUE_KEY, 225, 240, 380, 276);
+  registerHeroKarmaVisual(scene, battle, hero, 225, 240, 330, 260, 48, 325);
+  requestCard(scene, battle, 225, 440, 414, 128);
+  const stats = text(scene, battle, 225, 410, "", 24, "#43382e", "700", 370);
+  const result = text(scene, battle, 225, 468, "", 25, "#43382e", "900", 370);
+  hudPlate(scene, battle, 225, 514, 374, 36);
+  const count = text(scene, battle, 225, 514, "", 20, "#fff3ce");
+  const cheer = scene.add.container(0, 0); battle.add(cheer);
+  const cheerLabel = button(scene, cheer, 225, 568, 374, 64, "おうえん！", 0x0758a4, () => invoke(scene, "onCheerTap"), undefined, false);
+  hudPlate(scene, battle, 225, 686, 414, 110);
+  text(scene, battle, 225, 686, "選んだ道が、勇者の力になる。\nこの年の記録を、神様へ届けよう。", 22, "#fff3ce", "700", 370);
+  requestCard(scene, report, 225, 400, 426, 772);
+  hudPlate(scene, report, 225, 72, 396, 90);
+  text(scene, report, 225, 58, "神様への報告", 30);
+  const reportYear = text(scene, report, 225, 91, "", 20, "#fff3ce").setName("report-year");
+  const selectionHint = text(scene, report, 225, 151, "出来事を最大2つ選び、神様へ報告", 21, "#43382e", "700", 380).setName("report-selection-hint");
+  const gods = ["valor", "mercy"] as const;
+  const godLabels = gods.map((god, i) => button(scene, report, 127 + i * 196, 213, 184, 56, DEITIES[god].name, 0x0758a4,
+    // 64 design pixels = 44.7 CSS pixels on the 314px canvas of a 320px phone.
+    () => { if (scene.phase === "report") { Reflect.set(scene, "deity", god); invoke(scene, "refreshReportPreview"); } }, undefined, false, 64));
+  type Row = { selected: boolean; highlight: { label: string }; container: Phaser.GameObjects.Container };
+  const rows = Array.from({ length: 4 }, (_, i) => {
+    const y = 291 + i * 74;
+    const layer = scene.add.container(0, 0); report.add(layer);
+    const bg = scene.add.graphics().setName(`report-row-frame:${i}`); layer.add(bg);
+    const label = text(scene, layer, 225, y, "", 21, "#43382e", "700", 330);
+    const hit = scene.add.zone(225, y, 374, 64).setName(`report-row-portrait:${i}`).setInteractive();
+    ownedTap(scene, hit, () => {
+      if (scene.phase !== "report") return;
+      (Reflect.get(scene, "highlightRows") as Row[])[i]?.container.emit("pointerdown");
+    });
+    layer.add(hit);
+    return { layer, bg, label, y, hit };
+  });
+  const preview = text(scene, report, 225, 594, "", 21, "#43382e", "700", 366);
+  const submit = scene.add.container(0, 0); report.add(submit);
+  const submitLabel = button(scene, submit, 225, 680, 374, 72, "報告する", 0x0758a4, () => invoke(scene, "onSubmitReport"), undefined, false).setName("report-submit-label");
+  text(scene, report, 225, 752, "あなたが紡いだ、この世界の物語", 19, "#705631");
+  root.setData("refreshJourney", () => {
+    battle.setVisible(scene.phase === "battle"); report.setVisible(scene.phase === "report" || !!scene.reportSubmitting);
+    if (battle.visible) {
+      refreshHeroKarmaVisual(scene, battle);
+      const source = Reflect.get(scene, "battleGroup") as Phaser.GameObjects.Container;
+      for (const [target, name] of [[heading, "battleHeading"], [stats, "battleStats"], [result, "battleResult"], [count, "cheerCountText"]] as const)
+        target.setText((source.getByName(name) as Phaser.GameObjects.Text)?.text ?? "");
+      const enabled = !Reflect.get(scene, "currentBattleResult");
+      cheerLabel.setText(enabled ? "おうえん！" : "討伐終了");
+      (cheerLabel.getData("setBusy") as (value: boolean) => void)(!enabled);
+    }
+    if (report.visible) {
+      reportYear.setText(`${scene.stage ?? 1}年目の出来事を、年代記へ`);
+      const source = Reflect.get(scene, "highlightRows") as Row[];
+      rows.forEach(({ layer, bg, label, y, hit }, i) => {
+        hit.input!.enabled = !scene.reportSubmitting;
+        const row = source[i]; layer.setVisible(!!row); if (!row) return;
+        label.setText(`${row.selected ? "✓ " : ""}${row.highlight.label}`);
+        if (bg.getData("renderedSelection") === row.selected) return;
+        bg.setData("renderedSelection", row.selected);
+        bg.clear().fillStyle(0xb79451, row.selected ? 0.24 : 0.04).fillRect(38, y - 32, 374, 64);
+        bg.lineStyle(row.selected ? 2 : 1, 0xb79451, row.selected ? 1 : 0.35).strokeRect(38, y - 32, 374, 64);
+      });
+      const god = Reflect.get(scene, "deity") as Deity;
+      godLabels.forEach((label, i) => { (label.getData("setBusy") as (value: boolean) => void)(!!scene.reportSubmitting); const deity = gods[i]!; label.setText(`${god === deity ? "✓ " : ""}${DEITIES[deity].name}`); });
+      preview.setText((Reflect.get(scene, "reportPreview") as Phaser.GameObjects.Text).text.replace("。", "。\n"));
+      const selectedCount = source.filter(row => row.selected).length;
+      selectionHint.setText(scene.reportSubmitting ? "報告を受け付けました" : selectedCount >= 2 ? "2件選択中 · 変更するには選択を外す" : "出来事を最大2つ選び、神様へ報告");
+      const enabled = selectedCount > 0 && !scene.reportSubmitting;
+      submitLabel.setText(scene.reportSubmitting ? "報告しました" : enabled ? `${selectedCount}件を報告する` : "出来事を選んでください");
+      (submitLabel.getData("setBusy") as (value: boolean) => void)(!enabled);
+    }
+  });
+  return root;
 }
 
 function buildLandscapeJourney(scene: Runtime): Phaser.GameObjects.Container {
@@ -1084,11 +1415,12 @@ function buildLandscapeJourney(scene: Runtime): Phaser.GameObjects.Container {
   const battleHeading = text(scene, battle, 591, 59, "", 26, "#35281e", "900", 340);
   const battleStats = text(scene, battle, 591, 140, "", 24, "#43382e", "700", 340);
   const battleResult = text(scene, battle, 591, 220, "", 23, "#43382e", "700", 340);
+  hudPlate(scene, battle, 591, 314, 374, 48);
   const cheerCount = text(scene, battle, 591, 314, "", 22, "#fff3ce", "700", 350);
   const cheerAction = scene.add.container(0, 0); battle.add(cheerAction);
-  button(scene, cheerAction, 591, 396, 382, 80, "おうえん！", 0x0758a4, () => invoke(scene, "onCheerTap"), undefined, false);
-  text(scene, report, 400, 36, "神様への報告", 30);
-  text(scene, report, 400, 77, "出来事を最大2つ選び、報告する神様を選んでください", 21);
+  const cheerLabel = button(scene, cheerAction, 591, 396, 382, 80, "おうえん！", 0x0758a4, () => invoke(scene, "onCheerTap"), undefined, false);
+  const reportYear = text(scene, report, 400, 36, "", 30).setName("report-year");
+  const selectionHint = text(scene, report, 400, 77, "出来事を最大2つ選び、報告する神様を選んでください", 21).setName("report-selection-hint");
   requestCard(scene, report, 215, 271, 400, 330);
   requestCard(scene, report, 609, 240, 366, 270);
   type Row = { selected: boolean; highlight: { label: string }; container: Phaser.GameObjects.Container };
@@ -1096,40 +1428,50 @@ function buildLandscapeJourney(scene: Runtime): Phaser.GameObjects.Container {
     const y = 150 + i * 80;
     const layer = scene.add.container(0, 0);
     report.add(layer);
-    const bg = scene.add.graphics(); layer.add(bg);
+    const bg = scene.add.graphics().setName(`report-row-frame:${i}`); layer.add(bg);
     const label = text(scene, layer, 215, y, "", 21, "#43382e", "700", 330);
     const hit = scene.add.zone(215, y, 374, 72).setName(`report-row-wide:${i}`).setInteractive({ useHandCursor: true });
-    let armed = false;
-    hit.on("pointerdown", () => { armed = true; });
-    hit.on("pointerout", () => { armed = false; });
-    hit.on("pointerup", () => {
-      if (!armed || scene.phase !== "report") return;
-      armed = false;
+    ownedTap(scene, hit, () => {
+      if (scene.phase !== "report") return;
       (Reflect.get(scene, "highlightRows") as Row[])[i]?.container.emit("pointerdown");
     });
     layer.add(hit);
-    return { layer, bg, label, y };
+    return { layer, bg, label, y, hit };
   });
-  for (const [i, god] of (["valor", "mercy"] as const).entries()) {
+  const godChoices = (["valor", "mercy"] as const).map((god, i) => {
     const x = 519 + i * 180;
-    const g = scene.add.graphics(); report.add(g);
+    const g = scene.add.graphics().setName(`report-god-frame:${god}`); report.add(g);
     g.lineStyle(1, 0xb79451, 1).strokeRect(x - 81, 114, 162, 60);
-    text(scene, report, x, 144, DEITIES[god].name, 25, "#35281e");
+    const label = text(scene, report, x, 144, DEITIES[god].name, 25, "#35281e").setName(`report-god-label:${god}`);
     const hit = scene.add.zone(x, 144, 162, 60).setName(`report-god-wide:${god}`).setInteractive({ useHandCursor: true });
-    let armed = false;
-    hit.on("pointerdown", () => { armed = true; });
-    hit.on("pointerout", () => { armed = false; });
-    hit.on("pointerup", () => {
-      if (!armed || scene.phase !== "report") return;
-      armed = false; Reflect.set(scene, "deity", god); invoke(scene, "refreshReportPreview");
+    ownedTap(scene, hit, () => {
+      if (scene.phase !== "report") return;
+      Reflect.set(scene, "deity", god);
+      invoke(scene, "refreshReportPreview");
     });
     report.add(hit);
-  }
-  const preview = text(scene, report, 609, 261, "", 22, "#43382e", "700", 320);
+    return { god, x, g, label, hit };
+  });
+  const preview = text(scene, report, 609, 261, "", 22, "#43382e", "700", 320).setName("landscape-report-preview");
   const submitAction = scene.add.container(0, 0); report.add(submitAction);
-  button(scene, submitAction, 609, 405, 358, 64, "報告する", 0x0758a4, () => invoke(scene, "onSubmitReport"), undefined, false);
+  const submitLabel = button(scene, submitAction, 609, 405, 358, 64, "報告する", 0x0758a4, () => invoke(scene, "onSubmitReport"), undefined, false).setName("report-submit-label");
+  let renderedGod: Deity | undefined;
   root.setData("refreshJourney", () => {
-    encounter.setVisible(scene.phase === "encounter"); battle.setVisible(scene.phase === "battle"); report.setVisible(scene.phase === "report");
+    encounter.setVisible(scene.phase === "encounter"); battle.setVisible(scene.phase === "battle"); report.setVisible(scene.phase === "report" || !!scene.reportSubmitting);
+    if (report.visible) {
+      reportYear.setText(`${scene.stage ?? 1}年目 · 神様への報告`);
+      for (const { hit } of godChoices) hit.input!.enabled = !scene.reportSubmitting;
+      const selectedGod = Reflect.get(scene, "deity") as Deity;
+      if (selectedGod !== renderedGod) {
+        renderedGod = selectedGod;
+        for (const { god, x, g, label } of godChoices) {
+          const selected = god === selectedGod;
+          g.clear().fillStyle(selected ? 0xd8e8ed : 0xf4e8ca, selected ? 1 : 0.2).fillRect(x - 81, 114, 162, 60);
+          g.lineStyle(selected ? 3 : 1, selected ? 0x8a6726 : 0xb79451, 1).strokeRect(x - 81, 114, 162, 60);
+          label.setText(`${selected ? "✓ " : ""}${DEITIES[god].name}`).setColor(selected ? "#123f59" : "#35281e");
+        }
+      }
+    }
     if (encounter.visible) {
       const value = Reflect.get(scene, "currentEncounter") as Encounter | null;
       encounterText.setText(value?.text ?? ""); optionA.setText(value?.choiceA.label ?? ""); optionB.setText(value?.choiceB.label ?? "");
@@ -1140,22 +1482,25 @@ function buildLandscapeJourney(scene: Runtime): Phaser.GameObjects.Container {
       battleHeading.setText(source("battleHeading")); battleStats.setText(source("battleStats"));
       battleResult.setText(source("battleResult")); cheerCount.setText(source("cheerCountText"));
       const enabled = !Reflect.get(scene, "currentBattleResult");
-      cheerAction.setAlpha(enabled ? 1 : 0.45);
-      (cheerAction.getByName("cta:おうえん！") as Phaser.GameObjects.Zone).input!.enabled = enabled;
+      cheerLabel.setText(enabled ? "おうえん！" : "討伐終了");
+      (cheerLabel.getData("setBusy") as (value: boolean) => void)(!enabled);
     }
     if (report.visible) {
       const source = Reflect.get(scene, "highlightRows") as Row[];
-      rows.forEach(({ layer, bg, label, y }, i) => {
+      rows.forEach(({ layer, bg, label, y, hit }, i) => {
+        hit.input!.enabled = !scene.reportSubmitting;
         const row = source[i]; layer.setVisible(!!row); if (!row) return;
         label.setText(`${row.selected ? "✓ " : ""}${row.highlight.label}`);
+        if (bg.getData("renderedSelection") === row.selected) return;
+        bg.setData("renderedSelection", row.selected);
         bg.clear().fillStyle(0xb79451, row.selected ? 0.24 : 0.04).fillRect(29, y - 36, 372, 72);
         bg.lineStyle(row.selected ? 2 : 1, 0xb79451, row.selected ? 1 : 0.25).strokeRect(29, y - 36, 372, 72);
       });
-      const god = Reflect.get(scene, "deity") as Deity;
       const count = source.filter(row => row.selected).length;
-      preview.setText(`${DEITIES[god].name}へ報告\n選択 ${count}/2\n${DEITIES[god].wish}`);
-      submitAction.setAlpha(count > 0 ? 1 : 0.45);
-      (submitAction.getByName("cta:報告する") as Phaser.GameObjects.Zone).input!.enabled = count > 0;
+      selectionHint.setText(scene.reportSubmitting ? "報告を受け付けました" : count >= 2 ? "2件選択中 · 変更するには選択を外す" : "出来事を最大2つ選び、報告する神様を選んでください");
+      submitLabel.setText(scene.reportSubmitting ? "報告しました" : count > 0 ? `${count}件を報告する` : "出来事を選んでください");
+      preview.setText((Reflect.get(scene, "reportPreview") as Phaser.GameObjects.Text).text);
+      (submitLabel.getData("setBusy") as (value: boolean) => void)(count === 0 || !!scene.reportSubmitting);
     }
   });
   return root;
@@ -1169,11 +1514,67 @@ function build(scene: Runtime): MockUi {
   const reaction = buildReaction(scene);
   const finalRoot = buildFinal(scene);
   const ui = { titleRoot, ...choice, ...reaction, finalRoot, landscapeTitle, landscapeFinal: buildLandscapeOverview(scene, true), landscapeChoice: buildLandscapeChoice(scene), landscapeReaction: buildReaction(scene, true), landscapeJourney: buildLandscapeJourney(scene) };
+  const portraitJourney = buildPortraitJourney(scene);
+  Object.assign(ui, { portraitJourney });
   uiByScene.set(scene, ui);
   return ui;
 }
 
+function refreshEnglishStorageNotice(scene: Runtime): void {
+  const portrait = scene.scale.gameSize.height >= scene.scale.gameSize.width;
+  let root = scene.data.get("englishStorageNotice") as Phaser.GameObjects.Container | undefined;
+  if (scene.phase !== "title" || scene.homeInformation?.title !== "Progress is not saved") {
+    root?.setVisible(false);
+    return;
+  }
+  if (root && root.getData("portrait") !== portrait) { root.destroy(); root = undefined; }
+  if (!root) {
+    // The fallback landscape home is at depth 5200. Keep the modal above it.
+    root = scene.add.container(0, 0).setName("english-storage-notice").setDepth(10000);
+    root.setData("portrait", portrait);
+    const w = portrait ? 450 : 800, h = portrait ? 800 : 450;
+    root.add(scene.add.graphics().fillStyle(0x030a14, 0.84).fillRect(0, 0, w, h));
+    root.add(scene.add.zone(w / 2, h / 2, w, h).setInteractive());
+    requestCard(scene, root, w / 2, portrait ? 385 : 225, portrait ? 398 : 680, portrait ? 458 : 420);
+    text(scene, root, w / 2, portrait ? 204 : 65, "Progress is not saved", 28, "#35281e", "900", portrait ? 340 : 600);
+    text(scene, root, w / 2, portrait ? 358 : 200, "Progress stays in this tab only.\nReloading loses unsaved progress.\nCheck browser storage settings.", 23, "#43382e", "700", portrait ? 330 : 600);
+    button(scene, root, w / 2, portrait ? 551 : 380, 326, portrait ? 80 : 64, "Back to Home", 0x0758a4, () => { scene.homeInformation = undefined; }, undefined, false);
+    scene.data.set("englishStorageNotice", root);
+  }
+  root.setVisible(true);
+}
+
 function refresh(scene: Runtime): void {
+  if (scene.phase === "title" && hasUnavailableProgress()
+    && !scene.data.get("storageNoticeShown") && !scene.homeInformation && !scene.raidPanel) {
+    scene.data.set("storageNoticeShown", true);
+    scene.homeInformation = scene.lang === "en"
+      ? { title: "Progress is not saved", description: "Progress stays in this tab only.\nReloading loses unsaved progress.\nCheck browser storage settings." }
+      : { title: "進行は今回のみ保持", description: "端末に保存できません。\n再読み込みすると、未保存の\n到達年・評価は失われます。" };
+  }
+  if (scene.phase !== "title") {
+    scene.homeInformation = undefined;
+    scene.raidPanel = undefined;
+  }
+  if (scene.lang === "en") {
+    refreshEnglishStorageNotice(scene);
+    const ui = uiByScene.get(scene);
+    if (ui) {
+      for (const root of [
+        ui.titleRoot,
+        ui.landscapeTitle,
+        ui.choiceRoot,
+        ui.landscapeChoice?.choiceRoot,
+        ui.reactionRoot,
+        ui.landscapeReaction?.reactionRoot,
+        ui.finalRoot,
+        ui.landscapeFinal,
+        ui.landscapeJourney,
+        ui.portraitJourney,
+      ]) root?.setVisible(false);
+    }
+    return;
+  }
   if (scene.phase === "title" && !uiByScene.has(scene)) {
     const home = homeUi(scene);
     const portrait = scene.scale.gameSize.height >= scene.scale.gameSize.width;
@@ -1203,7 +1604,9 @@ function refresh(scene: Runtime): void {
   }
   const { width, height } = scene.scale.gameSize;
   const portrait = height >= width;
-  ui.landscapeJourney?.setVisible(!portrait && ["encounter", "battle", "report"].includes(scene.phase ?? ""));
+  ui.portraitJourney?.setVisible(portrait && (["battle", "report"].includes(scene.phase ?? "") || !!scene.reportSubmitting));
+  if (ui.portraitJourney?.visible) (ui.portraitJourney.getData("refreshJourney") as () => void)();
+  ui.landscapeJourney?.setVisible(!portrait && (["encounter", "battle", "report"].includes(scene.phase ?? "") || !!scene.reportSubmitting));
   if (ui.landscapeJourney?.visible) (ui.landscapeJourney.getData("refreshJourney") as () => void)();
   for (const root of [ui.reactionRoot, ui.landscapeReaction?.reactionRoot, ui.finalRoot]) {
     const refreshArt = root?.getData("refreshOutcomeArt") as (() => void) | undefined;
@@ -1252,8 +1655,6 @@ function refresh(scene: Runtime): void {
   }
   ui.yearText.setText(`${Phaser.Math.Clamp(scene.stage ?? 1, 1, 12)}年目  春`);
   ui.requestTitle.setText(request ? `依頼  ${FACTION_LABEL[request.faction]}` : "新しい依頼");
-  if (scene.artPending) ui.requestTitle.setText("場面を読み込み中…");
-  else if (scene.artError) ui.requestTitle.setText("読込失敗・選択で再試行");
   ui.requestText.setText(request?.text ?? "王都の民が、あなたの決断を待っています。どうしますか？");
   const actionLabels: Record<string, string> = {
     village_food: "食料を支援する",
@@ -1278,6 +1679,17 @@ function refresh(scene: Runtime): void {
     wideChoice.acceptLabel.setText(ui.acceptLabel.text);
     (wideChoice.acceptLabel.getData("detailText") as Phaser.GameObjects.Text).setText(detail?.text ?? "");
   }
+  for (const choice of [ui, wideChoice]) {
+    if (!choice) continue;
+    const decline = choice.choiceRoot.getData("declineLabel") as Phaser.GameObjects.Text;
+    for (const label of [choice.acceptLabel, decline]) {
+      (label.getData("setBusy") as (busy: boolean) => void)(!!scene.artPending);
+      const detailText = label.getData("detailText") as Phaser.GameObjects.Text;
+      if (scene.artPending) detailText.setText("場面を準備しています…");
+      else if (scene.artError) detailText.setText("読込失敗・この選択で再試行");
+      else if (label === decline) detailText.setText("他の三派閥がそれぞれ +1");
+    }
+  }
 }
 
 export function installKarmaConceptArtPass(): void {
@@ -1287,6 +1699,7 @@ export function installKarmaConceptArtPass(): void {
     proto.__visualMockStart = originalStart;
     proto.startRun = async function (this: Phaser.Scene, ...args: unknown[]): Promise<unknown> {
       const runtime = this as Runtime;
+      if (runtime.lang === "en") return originalStart.apply(this, args);
       if (runtime.journeyPending) return undefined;
       runtime.journeyPending = true;
       runtime.journeyError = false;
@@ -1309,6 +1722,7 @@ export function installKarmaConceptArtPass(): void {
       this.load.image(HOME_BG_KEY, `images/delivery/${HOME_BG_KEY}.webp`);
       this.load.image(HERO_BACK_KEY, `images/delivery/${HERO_BACK_KEY}.webp`);
       this.load.image(HERO_DIALOGUE_KEY, `images/delivery/${HERO_DIALOGUE_KEY}.webp`);
+      this.load.image(APPROVED_AVATAR_KEY, `images/mock-extracts/${APPROVED_AVATAR_KEY}.png`);
       const request = (this as Runtime).homeRequest;
       const requester = request ? REQUESTER_ART[request.faction] : ELDER_KEY;
       this.load.image(requester, `images/delivery/${requester}.webp`);
@@ -1320,6 +1734,7 @@ export function installKarmaConceptArtPass(): void {
     proto.__visualMockChoice = originalChoice;
     proto.onKarmaChoice = async function (this: Phaser.Scene, ...args: unknown[]): Promise<unknown> {
       const runtime = this as Runtime;
+      if (runtime.lang === "en") return originalChoice.apply(this, args);
       if (runtime.phase !== "karma" || !runtime.currentRequest || !runtime.karma || runtime.artPending) return undefined;
       const selectedRequest = runtime.currentRequest;
       const selectedStage = runtime.stage;

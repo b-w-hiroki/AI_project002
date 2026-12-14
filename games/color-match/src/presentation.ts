@@ -3,6 +3,7 @@ import { CHALLENGE_MS, challengeRound, nextSwitchAt } from "./logic/challenge";
 import { TURBO_ENTRY_STREAK } from "./logic/round";
 import { loadBestScore } from "./logic/progress";
 import { GameScene } from "./scenes/GameScene";
+import { tr, type Lang } from "./logic/i18n";
 
 type SceneMethod = (this: Phaser.Scene, ...args: unknown[]) => unknown;
 type MethodTable = Record<string, SceneMethod | undefined>;
@@ -11,6 +12,7 @@ type TargetBoxLike = {
   container: Phaser.GameObjects.Container;
 };
 type ColorScene = Phaser.Scene & {
+  lang?: Lang;
   phase?: "title" | "playing" | "result";
   switched?: boolean;
   currentRound?: { judgeMode?: "content" | "color" };
@@ -78,10 +80,10 @@ function ensureArcadeHud(scene: ColorScene): ArcadeHud {
 
   const graphics = scene.add.graphics();
   const timeText = uiText(scene, 53, 64, "60", 27, "#22334e", "900");
-  const timeLabel = uiText(scene, 53, 91, "TIME", 9, "#67768c", "900");
-  const scoreText = uiText(scene, 397, 45, "SCORE 000", 17, "#263952", "900").setOrigin(1, 0.5);
-  const bestText = uiText(scene, 397, 70, "BEST 000", 10, "#6d7c91", "800").setOrigin(1, 0.5);
-  const ruleKicker = uiText(scene, 225, 88, "CURRENT RULE", 9, "#718097", "900");
+  const timeLabel = uiText(scene, 53, 91, "", 9, "#67768c", "900");
+  const scoreText = uiText(scene, 397, 45, "", 17, "#263952", "900").setOrigin(1, 0.5);
+  const bestText = uiText(scene, 397, 70, "", 10, "#6d7c91", "800").setOrigin(1, 0.5);
+  const ruleKicker = uiText(scene, 225, 88, "", 9, "#718097", "900");
   const ruleText = uiText(scene, 225, 113, "", 17, "#ffffff", "900");
   const chainText = uiText(scene, 395, 207, "", 18, "#ff7546", "900");
   const flowText = uiText(scene, 395, 232, "", 10, "#9a5438", "900");
@@ -197,14 +199,17 @@ function refreshArcadeHud(scene: ColorScene): void {
   hud.graphics.lineStyle(1.5, flow ? 0xffaa6f : 0x8db1df, 0.7).strokeRoundedRect(38, 670, 374, 67, 18);
   hud.graphics.fillStyle(0xffffff, 0.1).fillRoundedRect(41, 673, 368, 13, 12);
 
+  const lang = scene.lang ?? "ja";
   hud.timeText.setText(String(seconds).padStart(2, "0")).setColor(finalTen ? "#d9493d" : "#22334e");
-  hud.scoreText.setText(`SCORE ${String(score).padStart(3, "0")}`);
-  hud.bestText.setText(`BEST ${String(loadBestScore()).padStart(3, "0")}  ·  Q${scene.roundIndex ?? 0}`);
-  hud.ruleText.setText(mode === "color" ? "文字の『色』を見る" : "文字の『意味』を見る");
+  hud.timeLabel.setText(tr(lang, "残り", "TIME"));
+  hud.scoreText.setText(`${tr(lang, "得点", "SCORE")} ${String(score).padStart(3, "0")}`);
+  hud.bestText.setText(`${tr(lang, "最高", "BEST")} ${String(loadBestScore()).padStart(3, "0")}  ·  Q${scene.roundIndex ?? 0}`);
+  hud.ruleKicker.setText(tr(lang, "現在の判定", "CURRENT RULE"));
+  hud.ruleText.setText(mode === "color" ? tr(scene.lang ?? "en", "文字の『色』を見る", "Watch the INK COLOR") : tr(scene.lang ?? "en", "文字の『意味』を見る", "Watch the WORD MEANING"));
   hud.chainText.setText(streak > 0 ? `×${streak}` : "×0");
-  hud.flowText.setText(flow ? "FLOW / TURBO" : `CHAIN  ·  ${streak}/${TURBO_ENTRY_STREAK}`);
-  hud.nextText.setText(until <= 1500 ? "RULE SHIFT!" : `NEXT RULE  ${Math.ceil(until / 1000)}s`);
-  hud.nextModeText.setText(`次は ${nextMode === "color" ? "文字の『色』" : "文字の『意味』"}  ·  MAX CHAIN ${maxChain}`);
+  hud.flowText.setText(flow ? tr(lang, "ターボ中", "FLOW / TURBO") : tr(lang, `連続  ·  ${streak}/${TURBO_ENTRY_STREAK}`, `CHAIN  ·  ${streak}/${TURBO_ENTRY_STREAK}`));
+  hud.nextText.setText(until <= 1500 ? tr(lang, "判定切替!", "RULE SHIFT!") : tr(lang, `次の判定  ${Math.ceil(until / 1000)}秒`, `NEXT RULE  ${Math.ceil(until / 1000)}s`));
+  hud.nextModeText.setText(`${tr(lang, "次は", "NEXT")} ${nextMode === "color" ? tr(lang, "文字の『色』", "INK COLOR") : tr(lang, "文字の『意味』", "WORD MEANING")} · ${tr(lang, "最大連続", "MAX CHAIN")} ${maxChain}`);
 
   if (hud.mascot) {
     hud.mascot.setTint(flow ? 0xffd0b5 : 0xffffff);
@@ -224,13 +229,13 @@ function attachTapTargets(scene: ColorScene): void {
   }
 }
 
-function showRuleShift(scene: Phaser.Scene, mode: "content" | "color"): void {
+function showRuleShift(scene: ColorScene, mode: "content" | "color"): void {
   const band = scene.add.graphics().setDepth(2000).setAlpha(0);
   band.fillStyle(mode === "color" ? 0x4f6ee0 : 0x3a9a73, 0.96).fillRoundedRect(25, 278, 400, 170, 22);
   band.lineStyle(3, 0xffffff, 0.75).strokeRoundedRect(25, 278, 400, 170, 22);
   const kicker = scene.add.text(225, 315, "RULE SHIFT", { fontSize: "17px", fontStyle: "900", color: "#ffffff", letterSpacing: 2 }).setOrigin(0.5).setDepth(2001).setAlpha(0);
-  const title = scene.add.text(225, 365, mode === "color" ? "文字の『色』を見る" : "文字の『意味』を見る", { fontSize: "29px", fontStyle: "900", color: "#ffffff", stroke: "#26344a", strokeThickness: 5, align: "center" }).setOrigin(0.5).setDepth(2001).setAlpha(0).setScale(0.85);
-  const sub = scene.add.text(225, 414, "切り替えを見抜いて CHAIN をつなげ", { fontSize: "13px", fontStyle: "700", color: "#f6f6f6" }).setOrigin(0.5).setDepth(2001).setAlpha(0);
+  const title = scene.add.text(225, 365, mode === "color" ? tr(scene.lang ?? "en", "文字の『色』を見る", "Watch the INK COLOR") : tr(scene.lang ?? "en", "文字の『意味』を見る", "Watch the WORD MEANING"), { fontSize: "29px", fontStyle: "900", color: "#ffffff", stroke: "#26344a", strokeThickness: 5, align: "center" }).setOrigin(0.5).setDepth(2001).setAlpha(0).setScale(0.85);
+  const sub = scene.add.text(225, 414, tr(scene.lang ?? "en", "切り替えを見抜いて CHAIN をつなげ", "Spot the switch and keep the CHAIN alive"), { fontSize: "13px", fontStyle: "700", color: "#f6f6f6" }).setOrigin(0.5).setDepth(2001).setAlpha(0);
   scene.cameras.main.flash(90, 255, 255, 255, false);
   scene.tweens.add({ targets: [band, kicker, title, sub], alpha: 1, duration: 130 });
   scene.tweens.add({ targets: title, scale: 1, duration: 190, ease: "Back.Out" });
@@ -242,11 +247,12 @@ function showRuleShift(scene: Phaser.Scene, mode: "content" | "color"): void {
 }
 
 function showTurboEntry(scene: Phaser.Scene): void {
+  const lang = (scene as ColorScene).lang ?? "ja";
   const ring = scene.add.graphics().setDepth(2000).setAlpha(0.95);
   ring.lineStyle(7, 0xff7a3d, 0.9).strokeCircle(225, 380, 72);
   ring.lineStyle(2, 0xffd36a, 0.9).strokeCircle(225, 380, 94);
-  const flow = scene.add.text(225, 345, "FLOW!", { fontSize: "46px", fontStyle: "900", color: "#ff7a3d", stroke: "#fff7e8", strokeThickness: 8 }).setOrigin(0.5).setDepth(2001).setScale(0.72);
-  const sub = scene.add.text(225, 410, `TURBO ×${TURBO_ENTRY_STREAK}`, { fontSize: "20px", fontStyle: "900", color: "#7b3f22", stroke: "#fff7e8", strokeThickness: 5 }).setOrigin(0.5).setDepth(2001);
+  const flow = scene.add.text(225, 345, tr(lang, "加速!", "FLOW!"), { fontSize: "46px", fontStyle: "900", color: "#ff7a3d", stroke: "#fff7e8", strokeThickness: 8 }).setOrigin(0.5).setDepth(2001).setScale(0.72);
+  const sub = scene.add.text(225, 410, tr(lang, `ターボ ×${TURBO_ENTRY_STREAK}`, `TURBO ×${TURBO_ENTRY_STREAK}`), { fontSize: "20px", fontStyle: "900", color: "#7b3f22", stroke: "#fff7e8", strokeThickness: 5 }).setOrigin(0.5).setDepth(2001);
   scene.cameras.main.flash(100, 255, 184, 90, false);
   scene.tweens.add({ targets: [ring, flow], scale: 1.12, duration: 180, ease: "Back.Out", yoyo: true });
   scene.tweens.add({ targets: [ring, flow, sub], alpha: 0, duration: 300, delay: 420, onComplete: () => {
@@ -255,14 +261,19 @@ function showTurboEntry(scene: Phaser.Scene): void {
 }
 
 function showChainMilestone(scene: Phaser.Scene, streak: number): void {
-  const label = scene.add.text(225, 325, `${streak} CHAIN`, { fontSize: "30px", fontStyle: "900", color: "#ff7a3d", stroke: "#fff7e8", strokeThickness: 7 }).setOrigin(0.5).setDepth(1900).setScale(0.8);
+  const lang = (scene as ColorScene).lang ?? "ja";
+  const label = scene.add.text(225, 325, tr(lang, `${streak}連続`, `${streak} CHAIN`), { fontSize: "30px", fontStyle: "900", color: "#ff7a3d", stroke: "#fff7e8", strokeThickness: 7 }).setOrigin(0.5).setDepth(1900).setScale(0.8);
   scene.tweens.add({ targets: label, y: 290, scale: 1.08, alpha: 0, duration: 620, ease: "Cubic.easeOut", onComplete: () => label.destroy() });
 }
 
 function showResultBadge(scene: ColorScene): void {
   resultBadgeByScene.get(scene)?.destroy();
   const badge = scene.add
-    .text(225, 470, `MAX CHAIN  ${maxChainByScene.get(scene) ?? 0}   ·   ${loadBestScore() === liveScore(scene) ? "BEST UPDATED!" : "60 SEC COMPLETE"}`, {
+    .text(225, 470, tr(
+      scene.lang ?? "ja",
+      `最大連続  ${maxChainByScene.get(scene) ?? 0}   ·   ${loadBestScore() === liveScore(scene) ? "最高記録更新!" : "60秒完了"}`,
+      `MAX CHAIN  ${maxChainByScene.get(scene) ?? 0}   ·   ${loadBestScore() === liveScore(scene) ? "BEST UPDATED!" : "60 SEC COMPLETE"}`,
+    ), {
       fontFamily: '"Segoe UI", "Hiragino Sans", sans-serif',
       fontSize: "12px",
       fontStyle: "900",

@@ -1,14 +1,15 @@
 # 投稿準備資料（CrazyGames / PLiCy）
 
-6作すべて Phaser + TypeScript + Vite（HTML5、外部プラグイン依存なし）、CrazyGames SDK連携済み（`src/platform/crazygames.ts`、非SDK環境ではno-op）。日本語UIのみ（多言語対応はポーション工房のみ）。
+6作すべて Phaser + TypeScript + Vite（HTML5、外部プラグイン依存なし）、CrazyGames SDK連携済み（`src/platform/crazygames.ts`、非SDK環境ではno-op）。CrazyGames向け英語fallbackとSDK locale連動を全6作品へ実装済み。
 
 公開URL: https://b-w-hiroki.github.io/AI_project002/
 
 > [!IMPORTANT]
-> CrazyGamesは Issue #150 の完了後に提出する。
-> 2026-09時点の公式要件では英語ローカライズ、Landscape/Portrait/Squareの3種カバー、
-> Landscape/Portraitの15〜20秒プレビュー動画が必要。
-> PLiCy向けHTML5 ZIPは `game-release-packages` artifactで自動生成済み。
+> 現在のリリース候補は **v1.0.0-rc.1**。コード実装・自動検証は完了済み。
+> Browser E2E / WebKit Smoke / CrazyGames Readiness / CrazyGames Marketing Assets / GitHub Pages は
+> **mainの最新成功workflow**を使用する。投稿ZIPは最新成功Pages runの `game-release-packages`、
+> カバー/previewは最新成功Marketing Assets runを使用する。
+> 残りはDeveloper Portal Preview、PEGI確認、物理実機QA、アカウント作成・実投稿など人間作業。
 
 ---
 
@@ -227,11 +228,12 @@
 - [x] 非独占（他ポータルにも同時公開可能）
 - [x] 投稿ZIP自動生成（PR #147 / #149）
 - [x] Chromium Browser E2E / WebKit Smoke
-- [ ] 英語ローカライズ（Issue #150）
-- [ ] CrazyGames主要iframeサイズで最終QA（Issue #150）
-- [ ] 3種カバー: 1920×1080 / 800×1200 / 800×800（Issue #150）
-- [ ] 15〜20秒プレビュー動画: landscape + portrait（Issue #150）
-- [ ] Developer Portal Previewで初期download size / SDK / localeを確認
+- [x] 英語ローカライズ + SDK locale連動（Issue #150）
+- [x] CrazyGames主要iframeサイズで自動QA（Issue #150）
+- [x] 3種カバー: 1920×1080 / 800×1200 / 800×800（最新mainのMarketing Assets run #7で6作品分生成）
+- [x] 15〜20秒プレビュー動画: landscape + portrait（最新mainのMarketing Assets run #7で6作品分生成）
+- [ ] Developer Portal Previewで初期download size / SDK / locale / asset見た目を最終確認
+- [ ] PEGI 12相当の内容確認（Developer Portal登録時）
 - [ ] CrazyGames 開発者アカウント作成（人間の作業）
 
 ## PLiCy投稿の準備（全6作共通）
@@ -249,3 +251,36 @@
 - 覇拳伝: https://b-w-hiroki.github.io/AI_project002/fist-legend/
 - カルマクエスト: https://b-w-hiroki.github.io/AI_project002/karma-quest/
 - 三国ポチポチ: https://b-w-hiroki.github.io/AI_project002/sangoku-tap/
+
+
+---
+
+## 2026-09-27 公式Portal要件メモ
+
+### CrazyGames
+最新公式ドキュメント確認事項:
+- Launchは Basic Launch → Full Launch の2段階。
+- Full LaunchではCrazyGames SDK要件への適合が必須。
+- total file sizeは最大250MB、file count上限1500。
+- initial downloadは50MB以下。mobile homepage対象は20MB以下。
+- 907×510 / 1216×684 / 1077×606 など主要iframeで文字・画像が読めること。
+- custom fullscreen buttonは禁止。
+- cross-promotionは禁止（限定的な例外のみ）。
+- PEGI 12準拠。
+- Full Implementationでは新規ユーザーを即ゲームプレイへ入れる。難しい場合も最大1 click。
+- Developer Portal PreviewでSDK・iframe・実表示を最終確認する。
+
+このリポジトリではReadiness / Browser E2E / WebKitで上記のうち自動検証可能な項目を継続チェックする。
+Portal上でのみ確認できるPreview / PEGI回答 / submissionはIssue #98 / #150で管理。
+
+### PLiCy
+最新公式FAQ確認事項:
+- HTML5ゲームはZIPでアップロードし、ブラウザ用 `index.html` を含める。
+- `index.html` にある最初のcanvasがサムネイル撮影対象になる。
+- 別サーバー内容だけを表示する外部iframeは禁止。
+- 外部通信はHTTPS + CORS対応が必要。
+- 1回のアップロードは2GBまで。
+- 公開フローはZIPアップロード → コンバート → ゲーム設定 → テストプレイ/サムネイル → 公開。
+- 公開対象は全年齢向けゲーム。
+
+AI_project002は各作品を単体ZIP化しているため、PLiCy投稿では最新 `game-release-packages` artifactの対象ZIPを使用する。

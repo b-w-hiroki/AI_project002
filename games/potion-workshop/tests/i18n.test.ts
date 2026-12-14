@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLang, generatorName, t, toggleLang } from "../src/logic/i18n";
+import { detectLang, generatorName, t, toggleLang, townDesc, townName } from "../src/logic/i18n";
 
 describe("t", () => {
   it("言語ごとの文言を返す", () => {
@@ -28,11 +28,29 @@ describe("detectLang / toggleLang", () => {
   it("ja系は ja、それ以外は en", () => {
     expect(detectLang("ja")).toBe("ja");
     expect(detectLang("ja-JP")).toBe("ja");
-    expect(detectLang("en-US")).toBe("en");
-    expect(detectLang("fr")).toBe("en");
+    expect(detectLang("en-US")).toBe("ja");
+    expect(detectLang("fr")).toBe("ja");
   });
   it("トグルで切り替わる", () => {
     expect(toggleLang("ja")).toBe("en");
     expect(toggleLang("en")).toBe("ja");
+  });
+});
+
+
+describe("CrazyGames locale priority", () => {
+  it("prefers SDK locale over browser locale while query override stays highest", () => {
+    expect(detectLang("en-US", "", "ja-JP")).toBe("ja");
+    expect(detectLang("ja-JP", "", "en-US")).toBe("en");
+    expect(detectLang("ja-JP", "?lang=ja", "en-US")).toBe("ja");
+  });
+});
+
+
+describe("town localization", () => {
+  it("translates town names and descriptions without changing indexes", () => {
+    expect(townName("en", 1, 0, "水辺の街オルシャ")).toBe("Orsha, City by the Water");
+    expect(townName("en", 1, 1, "水辺の街オルシャ（2周目）")).toBe("Orsha, City by the Water (Cycle 2)");
+    expect(townDesc("en", 1, "運河沿いに市場が並ぶ街")).toContain("canal");
   });
 });

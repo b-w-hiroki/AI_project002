@@ -20,6 +20,7 @@ import {
   returnExpedition,
   expeditionReward,
   victoryChance,
+  routePreview,
   type Expedition,
 } from "../logic/expedition";
 import {
@@ -89,9 +90,14 @@ export class ExpeditionScene extends Phaser.Scene {
     for (const key of [
       "st-bg-battlefield",
       "st-boss-gatekeeper",
+      "st-prop-city",
+      "st-fx-impact",
       ...Object.values(ART),
     ])
-      if (!this.textures.exists(key)) this.load.image(key, `images/${key}.png`);
+      if (!this.textures.exists(key)) {
+        const generated = key === "st-prop-city" ? "images/generated/props/st-prop-city.webp" : key === "st-fx-impact" ? "images/generated/effects/st-fx-impact.webp" : `images/${key}.png`;
+        this.load.image(key, generated);
+      }
     for (const key of Object.values(REGION_BOSS_ART))
       if (!this.textures.exists(key)) this.load.svg(key, `images/${key}.svg`);
   }
@@ -304,6 +310,10 @@ export class ExpeditionScene extends Phaser.Scene {
     this.panel(225, 236, 414, 236, 0x192e33, 0.97);
     const map = this.add.graphics();
     this.root.add(map);
+    if (this.textures.exists("st-prop-city")) {
+      const city = this.add.image(362, 205, "st-prop-city").setDisplaySize(68, 68).setAlpha(0.78);
+      this.root.add(city);
+    }
     for (let i = 0; i < 7; i++) {
       const x = 40 + i * 54,
         y = 159 + (i % 3) * 48;
@@ -341,12 +351,31 @@ export class ExpeditionScene extends Phaser.Scene {
       map
         .lineStyle(selected ? 3 : 1, unlocked ? r.accent : 0x718087, 0.9)
         .strokeCircle(p.x, p.y, 25);
-      map
-        .fillStyle(unlocked ? r.accent : 0x718087)
-        .fillRect(p.x - 11, p.y - 6, 22, 18)
-        .fillRect(p.x - 15, p.y - 11, 8, 9)
-        .fillRect(p.x - 4, p.y - 11, 8, 9)
-        .fillRect(p.x + 7, p.y - 11, 8, 9);
+      if (this.textures.exists("st-prop-city")) {
+        const cityNode = this.add
+          .image(p.x, p.y, "st-prop-city")
+          .setDisplaySize(selected ? 58 : 48, selected ? 58 : 48)
+          .setAlpha(unlocked ? (selected ? 1 : 0.78) : 0.3);
+        if (!unlocked) cityNode.setTint(0x6f777a);
+        this.root.add(cityNode);
+        if (selected && unlocked) {
+          this.tweens.add({
+            targets: cityNode,
+            scale: { from: 1, to: 1.08 },
+            duration: 850,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut",
+          });
+        }
+      } else {
+        map
+          .fillStyle(unlocked ? r.accent : 0x718087)
+          .fillRect(p.x - 11, p.y - 6, 22, 18)
+          .fillRect(p.x - 15, p.y - 11, 8, 9)
+          .fillRect(p.x - 4, p.y - 11, 8, 9)
+          .fillRect(p.x + 7, p.y - 11, 8, 9);
+      }
       this.text(p.x, p.y + 32, r.name, 13, unlocked ? INK : "#99a6a9");
       this.text(
         p.x,
@@ -544,6 +573,10 @@ export class ExpeditionScene extends Phaser.Scene {
         .fillStyle(i <= r.step ? region.accent : 0x526364)
         .fillCircle(26 + i * 39.8, 60, i === r.step ? 5 : 2.5);
     if (boss) {
+      if (this.textures.exists("st-fx-impact")) {
+        const impact = this.add.image(225, 340, "st-fx-impact").setDisplaySize(210, 190).setAlpha(0.22);
+        this.root.add(impact);
+      }
       const bossVisual = REGION_BOSS_VISUAL[region.id];
       this.text(30, 99, "FINAL ENCOUNTER", 11, `#${bossVisual.accent.toString(16).padStart(6, "0")}`)
         .setOrigin(0, 0)
@@ -620,15 +653,37 @@ export class ExpeditionScene extends Phaser.Scene {
       .fillStyle(r.hp < 35 ? 0xd57b67 : 0x8cc0aa)
       .fillRoundedRect(24, 613, (402 * r.hp) / 100, 5, 2);
     if (r.fork) {
+      const road = routePreview(r, "road");
+      const mountain = routePreview(r, "mountain");
+      const fitLabel = (fit: "stable" | "favored" | "risky") =>
+        fit === "favored"
+          ? tr(this.lang, "編成相性◎", "Squad Fit +")
+          : fit === "risky"
+            ? tr(this.lang, "高リスク", "High Risk")
+            : tr(this.lang, "安定", "Stable");
       this.text(
         225,
-        629,
-        `${tr(this.lang, "分岐 · 次戦勝率", "Route Choice · Next Win Chance")} ${tr(this.lang, "街道", "Road")} ${Math.round(victoryChance({ ...r, route: "road" }) * 100)}% / ${tr(this.lang, "山道", "Mountain")} ${Math.round(victoryChance({ ...r, route: "mountain" }) * 100)}%`,
-        13,
-        "#e3d2b4",
+        624,
+        tr(this.lang, "分岐 · 勝率 / 次の期待収穫 / 編成相性", "Route Choice · Win / Expected Loot / Squad Fit"),
+        11,
+        "#d7c4a7",
       );
-      this.button(124, 676, 192, tr(this.lang, "街道へ", "Road"), () => this.route("road"));
-      this.button(326, 676, 192, tr(this.lang, "山道へ · 収穫1.7倍", "Mountain · Loot ×1.7"), () =>
+      this.text(
+        124,
+        646,
+        `${tr(this.lang, "街道", "Road")}  ${Math.round(road.winChance * 100)}% · +${road.expectedNextLoot} · ${fitLabel(road.fit)}`,
+        12,
+        "#d8e5dc",
+      ).setName("route-preview-road");
+      this.text(
+        326,
+        646,
+        `${tr(this.lang, "山道", "Mountain")}  ${Math.round(mountain.winChance * 100)}% · +${mountain.expectedNextLoot} · ${fitLabel(mountain.fit)}`,
+        12,
+        mountain.fit === "favored" ? "#9fe0bf" : mountain.fit === "risky" ? "#efa98e" : "#f0d29b",
+      ).setName("route-preview-mountain");
+      this.button(124, 686, 192, tr(this.lang, "街道へ", "Road"), () => this.route("road"));
+      this.button(326, 686, 192, tr(this.lang, "山道へ · 収穫1.7倍", "Mountain · Loot ×1.7"), () =>
         this.route("mountain"),
       );
     } else {

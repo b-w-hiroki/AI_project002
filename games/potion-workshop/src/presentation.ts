@@ -12,6 +12,7 @@ import {
   type GameState,
 } from "./logic/economy";
 import { townForPrestige } from "./logic/towns";
+import { generatorName, type Lang } from "./logic/i18n";
 import { sfx } from "./platform/audio";
 import { IdleScene } from "./scenes/IdleScene";
 
@@ -180,7 +181,10 @@ function makeHitButton(
 
 function findHero(scene: IdleRuntime): Phaser.GameObjects.Image | null {
   for (const child of scene.children.list) {
-    if (child instanceof Phaser.GameObjects.Image && child.texture.key === "pw-hero-alchemist") return child;
+    if (
+      child instanceof Phaser.GameObjects.Image &&
+      child.texture.key === "pw-hero-alchemist"
+    ) return child;
   }
   return null;
 }
@@ -274,17 +278,23 @@ function buildConceptUi(scene: IdleRuntime): WorkshopConceptUi {
   });
   const cauldron = makeCauldron(scene);
   const brewCtaBg = scene.add.graphics();
-  brewCtaBg.fillStyle(0x8f4b2d, 0.95);
-  brewCtaBg.fillRoundedRect(125, 501, 160, 44, 18);
-  brewCtaBg.fillStyle(0xffffff, 0.18);
-  brewCtaBg.fillRoundedRect(128, 504, 154, 12, 14);
-  brewCtaBg.lineStyle(2, 0xf6d495, 0.85);
-  brewCtaBg.strokeRoundedRect(125, 501, 160, 44, 18);
-  const brewCta = text(scene, 205, 523, ja(scene, "ポーション製造  TAP!", "BREW POTION  TAP!"), 14, "#fff7df", "900");
-
-  cauldron.on("pointerdown", () => {
-    invoke(scene, "onBrewTap", [cauldron]);
-  });
+  const paintBrewCta = (down = false) => {
+    brewCtaBg.clear();
+    brewCtaBg.fillStyle(down ? 0x71351f : 0x8f4b2d, 0.98);
+    brewCtaBg.fillRoundedRect(105, 494, 200, 58, 20);
+    brewCtaBg.fillStyle(0xffffff, down ? 0.08 : 0.2);
+    brewCtaBg.fillRoundedRect(109, 498, 192, 15, 15);
+    brewCtaBg.lineStyle(2.5, 0xf6d495, 0.92);
+    brewCtaBg.strokeRoundedRect(105, 494, 200, 58, 20);
+  };
+  paintBrewCta();
+  const brewCta = text(scene, 205, 523, ja(scene, "ポーション製造  TAP!", "BREW POTION  TAP!"), 16, "#fff7df", "900");
+  const brewHit = scene.add.zone(205, 523, 200, 58).setInteractive({ useHandCursor: true });
+  const brew = () => invoke(scene, "onBrewTap", [cauldron]);
+  cauldron.on("pointerdown", brew);
+  brewHit.on("pointerdown", () => { paintBrewCta(true); brew(); });
+  brewHit.on("pointerup", () => paintBrewCta(false));
+  brewHit.on("pointerout", () => paintBrewCta(false));
 
   const workshopLabel = text(scene, 462, 124, "", 12, "#82683e", "900").setOrigin(0, 0.5);
   const repText = text(scene, 748, 124, "", 12, "#2f8f68", "900").setOrigin(1, 0.5);
@@ -380,6 +390,7 @@ function buildConceptUi(scene: IdleRuntime): WorkshopConceptUi {
     speechText,
     brewCtaBg,
     brewCta,
+    brewHit,
     workshopLabel,
     repText,
     ordersBox,
@@ -423,17 +434,22 @@ function buildConceptUi(scene: IdleRuntime): WorkshopConceptUi {
     activeDrawer: null,
   };
   uiByScene.set(scene, ui);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    uiByScene.delete(scene);
+    heroByScene.delete(scene);
+    tapState.delete(scene);
+  });
   refreshConceptUi(scene);
   return ui;
 }
 
-function recommendedUpgrade(state: GameState): UpgradeTarget {
+function recommendedUpgrade(state: GameState, lang: Lang): UpgradeTarget {
   const clickCost = clickUpgradeCostForQuantity(state, 1);
   let best: UpgradeTarget = {
     kind: "click",
     cost: clickCost,
-    label: `TAP Lv.${state.clickPower + 1}`,
-    benefit: `TAP +1`,
+    label: lang === "ja" ? `調合 Lv.${state.clickPower + 1}` : `TAP Lv.${state.clickPower + 1}`,
+    benefit: lang === "ja" ? "調合 +1" : "TAP +1",
   };
   for (const generator of GENERATORS) {
     const count = state.counts[generator.id] ?? 0;
@@ -443,7 +459,7 @@ function recommendedUpgrade(state: GameState): UpgradeTarget {
         kind: "generator",
         id: generator.id,
         cost,
-        label: generator.name,
+        label: generatorName(lang, generator.id),
         benefit: `+${formatNumber(generator.baseRate * demandMultiplier(state, generator.id))}/s`,
       };
     }
@@ -454,7 +470,7 @@ function recommendedUpgrade(state: GameState): UpgradeTarget {
 function performRecommendedUpgrade(scene: IdleRuntime): void {
   const state = scene.state;
   if (!state) return;
-  const target = recommendedUpgrade(state);
+  const target = recommendedUpgrade(state, scene.lang ?? "ja");
   if (state.potions < target.cost) {
     invoke(
       scene,
@@ -485,7 +501,7 @@ function refreshConceptUi(scene: IdleRuntime): void {
   if (!state) return;
   const ui = uiByScene.get(scene) ?? buildConceptUi(scene);
   const town = townForPrestige(state.prestigeCount);
-  const target = recommendedUpgrade(state);
+  const target = recommendedUpgrade(state, scene.lang ?? "ja");
   const affordable = state.potions >= target.cost;
 
   ui.workshopLabel.setText(
@@ -493,7 +509,7 @@ function refreshConceptUi(scene: IdleRuntime): void {
       ? `WORKSHOP Lv.${state.prestigeCount + 1} · ${town.name}`
       : `工房 Lv.${state.prestigeCount + 1} · ${town.name}`,
   );
-  ui.repText.setText(`REP ${state.reputation}  ·  +${formatNumber(productionPerSec(state))}/s`);
+  ui.repText.setText(`${ja(scene, "評判", "REP")} ${state.reputation}  ·  +${formatNumber(productionPerSec(state))}/s`);
   ui.speechText.setText(
     affordable
       ? ja(scene, "強化できるよ！\n工房を育てよう！", "Upgrade ready!\nGrow the workshop!")

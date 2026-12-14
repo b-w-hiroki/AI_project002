@@ -5,6 +5,7 @@ import {
   type Deity,
 } from "../logic/legend";
 import Phaser from "phaser";
+import { loadSoundPreference, saveSoundPreference } from "../logic/soundPreference";
 import { BattleResult, autoBattle } from "../logic/battle";
 import {
   Encounter,
@@ -55,7 +56,6 @@ import {
   TYPE,
 } from "../ui/theme";
 
-const SOUND_PREF_KEY = "karma_quest_sound_v1";
 const TOTAL_STAGES = 12;
 const BATTLE_CHEER_WINDOW_MS = 1800;
 /** スマホでの片手持ちを想定した縦持ちレイアウト。中央X座標 */
@@ -114,12 +114,10 @@ export class GameScene extends Phaser.Scene {
   private encounterBonus = 0;
   private currentBattleResult: BattleResult | null = null;
   private cheerCount = 0;
+  public reportSubmitting = false;
   private highlightRows: HighlightRow[] = [];
 
-  private soundOn =
-    typeof localStorage !== "undefined"
-      ? localStorage.getItem(SOUND_PREF_KEY) !== "off"
-      : true;
+  private soundOn = loadSoundPreference();
   private soundIcon!: Phaser.GameObjects.Graphics;
 
   private titleGroup!: Phaser.GameObjects.Container;
@@ -173,6 +171,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.reportSubmitting = false;
     cg.gameplayStart();
     this.cameras.main.setBackgroundColor(0x14201c);
     this.buildTitleScreen();
@@ -194,18 +193,18 @@ export class GameScene extends Phaser.Scene {
       .text(CX, 110, tr(this.lang, "カルマクエスト", "Karma Quest"), { ...TYPE.h1, color: THEME.textPrimary })
       .setOrigin(0.5);
     // 勇者イラスト（kq-hero-warrior）。タイトルと説明文の間に配置
-    const hero = this.addHero(CX, 225, 170);
+    const hero = this.addHero(CX, 238, 210);
     const rules = this.add
       .text(
         CX,
-        420,
-        tr(this.lang, "勇者を育て、討伐に送り出し、\n神様に戦果を報告する。\n\n派閥の要望に応えると\nカルマが傾き、勇者の力が変化する。\n\n実際の出来事から2場面を選んで報告。\n神様の期待が、次の年の冒険を変える。\n\n12年の旅を乗り越えて、\n自分だけの勇者伝説を作ろう！", "Raise a hero, answer faction requests, and send them on hunts.\n\nYour choices shape Karma, stats, and appearance.\n\nAfter each year, report up to two moments to a god.\nTheir values decide the next year’s blessing and challenge.\n\nGuide your hero through all 12 years\nand create a legend of your own!"),
+        440,
+        tr(this.lang, "12年の旅で、派閥の選択が勇者を変える。\n討伐の記録を神へ報告し、次の年の運命を選ぼう。\nあなたのカルマが、ひとつの伝説になる。", "Across 12 years, faction choices reshape your hero.\nReport each year’s deeds to the gods and shape what comes next.\nYour Karma becomes a legend."),
         { ...TYPE.body, color: THEME.textMuted, align: "center" },
       )
       .setOrigin(0.5);
 
     const best = this.add
-      .text(CX, 570, "", {
+      .text(CX, 545, "", {
         ...TYPE.small,
         color: THEME.textMuted,
         align: "center",
@@ -215,8 +214,8 @@ export class GameScene extends Phaser.Scene {
     const startBtn = makeButton(
       this,
       CX,
-      650,
-      260,
+      630,
+      280,
       52,
       tr(this.lang, "旅を始める", "Begin Journey"),
       () => {
@@ -307,7 +306,7 @@ export class GameScene extends Phaser.Scene {
 
   public toggleSound(): boolean {
     this.soundOn = !this.soundOn;
-    localStorage.setItem(SOUND_PREF_KEY, this.soundOn ? "on" : "off");
+    saveSoundPreference(this.soundOn);
     this.soundIcon.destroy();
     this.soundIcon = drawSpeakerIcon(this, 395, 100, this.soundOn, 18);
     this.titleGroup.add(this.soundIcon);
@@ -356,6 +355,8 @@ export class GameScene extends Phaser.Scene {
       this.showFinal();
       return;
     }
+    // Best Year describes the furthest year reached, including interrupted runs.
+    void saveBestStage(this.stage);
     this.showKarmaPhase();
   }
 
@@ -385,7 +386,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setName("progress");
     const factionLabel = this.add
-      .text(CX, 320, "", { ...TYPE.h2, color: hexToCss(THEME.accent) })
+      .text(CX, 326, "", { ...TYPE.h2, fontSize: "24px", color: hexToCss(THEME.accent) })
       .setOrigin(0.5)
       .setName("factionLabel");
     const requestText = this.add
@@ -401,8 +402,8 @@ export class GameScene extends Phaser.Scene {
     const acceptBtn = makeButton(
       this,
       CX,
-      500,
-      320,
+      510,
+      332,
       52,
       tr(this.lang, "力を貸す", "Help Them"),
       () => this.onKarmaChoice(true),
@@ -413,8 +414,8 @@ export class GameScene extends Phaser.Scene {
     const declineBtn = makeButton(
       this,
       CX,
-      570,
-      320,
+      580,
+      332,
       48,
       tr(this.lang, "断る", "Decline"),
       () => this.onKarmaChoice(false),
@@ -435,7 +436,7 @@ export class GameScene extends Phaser.Scene {
     // 派閥アイコン（大）。全派閥分を生成しておき、表示時に該当のものだけ見せる。
     // 画像が無い派閥は生成されず、従来どおりラベルのみの表示になる
     for (const faction of FACTIONS) {
-      const icon = this.addFactionIcon(faction, CX, 262, 76);
+      const icon = this.addFactionIcon(faction, CX, 266, 92);
       if (icon) {
         icon.setName(`icon_${faction}`).setVisible(false);
         this.karmaGroup.add(icon);
@@ -631,6 +632,7 @@ export class GameScene extends Phaser.Scene {
 
     // 討伐に向かう勇者（kq-hero-warrior）
     const hero = this.addHero(CX, 260, 130);
+    if ("setName" in hero) (hero as Phaser.GameObjects.GameObject & { setName: (name: string) => Phaser.GameObjects.GameObject }).setName("battleHero");
     const heading = this.add
       .text(CX, 350, tr(this.lang, "討伐へ出発！", "Hunt Begins!"), {
         ...TYPE.h1,
@@ -727,7 +729,16 @@ export class GameScene extends Phaser.Scene {
       );
       this.currentBattleResult = result;
       this.playSound(result.win ? sfx.battleWin : sfx.battleLose);
-      if (result.win) cg.happytime();
+      this.cameras.main.flash(
+        120,
+        result.win ? 110 : 160,
+        result.win ? 220 : 90,
+        result.win ? 150 : 110,
+      );
+      if (result.win) {
+        this.cameras.main.shake(90, 0.0035);
+        cg.happytime();
+      }
       heading.setText(
         result.win ? tr(this.lang, "魔物を討伐した！", "Monster defeated!") : tr(this.lang, "退却を余儀なくされた…", "Forced to retreat..."),
       );
@@ -745,6 +756,33 @@ export class GameScene extends Phaser.Scene {
     if (this.phase !== "battle" || this.currentBattleResult) return;
     this.cheerCount += 1;
     this.playSound(sfx.buttonTap);
+    const hero = this.battleGroup.getByName("battleHero") as Phaser.GameObjects.GameObject & {
+      x?: number;
+      y?: number;
+      scale?: number;
+      setScale?: (value: number) => unknown;
+    } | null;
+    if (hero && hero.setScale) {
+      this.tweens.killTweensOf(hero);
+      hero.setScale(1.08);
+      this.tweens.add({
+        targets: hero,
+        scale: 1,
+        duration: 150,
+        ease: "Back.easeOut",
+      });
+      const ring = this.add
+        .circle(hero.x ?? CX, (hero.y ?? 260) + 18, 28, 0xf0c86a, 0)
+        .setStrokeStyle(4, 0xf0c86a, 0.7);
+      this.battleGroup.add(ring);
+      this.tweens.add({
+        targets: ring,
+        scale: 1.8,
+        alpha: 0,
+        duration: 180,
+        onComplete: () => ring.destroy(),
+      });
+    }
     const cheerCountText = this.battleGroup.getByName(
       "cheerCountText",
     ) as Phaser.GameObjects.Text;
@@ -787,6 +825,14 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.submitButton = submitBtn;
+    const chronicleLabel = this.add
+      .text(CX, 548, tr(this.lang, "CHRONICLE · 年代記", "CHRONICLE"), {
+        fontSize: "12px",
+        color: "#c9ad75",
+        fontStyle: "700",
+        letterSpacing: 2,
+      })
+      .setOrigin(0.5);
     this.reportPreview = this.add
       .text(CX, 576, "", {
         fontSize: "14px",
@@ -800,6 +846,7 @@ export class GameScene extends Phaser.Scene {
       heading,
       hint,
       submitBtn.container,
+      chronicleLabel,
       this.reportPreview,
     ]);
     (["valor", "mercy"] as const).forEach((god, i) => {
@@ -917,12 +964,12 @@ export class GameScene extends Phaser.Scene {
       .filter((r) => r.selected)
       .map((r) => r.highlight);
     this.reportPreview.setText(
-      `${deityName(this.lang, this.deity)} · ${tr(this.lang, "選択", "Selected")} ${selected.length}/2 · ${tr(this.lang, "評価", "Evaluation")} ${scoreDeeds(selected, this.deity)}\n${deityWish(this.lang, this.deity)}`,
+      `${deityName(this.lang, this.deity)} · ${tr(this.lang, "選択", "Selected")} ${selected.length}/2 · ${tr(this.lang, "評価", "Evaluation")} ${scoreDeeds(selected, this.deity)}\n${deityWish(this.lang, this.deity, this.stage >= TOTAL_STAGES)}`,
     );
     this.submitButton.setEnabled(selected.length > 0);
   }
 
-  private onSubmitReport(): void {
+  private async onSubmitReport(): Promise<void> {
     if (this.phase !== "report") return;
     this.playSound(sfx.reportSubmit);
     const selected = this.highlightRows
@@ -938,14 +985,15 @@ export class GameScene extends Phaser.Scene {
       `${tr(this.lang, "第", "Year ")}${this.stage}${tr(this.lang, "年目", "")} · ${deityName(this.lang, this.deity)}\n${selected.map((d) => d.label).join(" / ")}`,
     );
     this.runEvaluation += evaluation;
-    addTotalEvaluation(evaluation);
+    this.reportSubmitting = true;
+    await addTotalEvaluation(evaluation);
     this.spawnFloatingText(
       CX,
       630,
       `${tr(this.lang, "評価", "Evaluation")} +${evaluation}`,
       hexToCss(THEME.accent),
     );
-    this.time.delayedCall(500, () => this.nextStage());
+    this.time.delayedCall(500, () => { this.reportSubmitting = false; this.nextStage(); });
   }
 
   private spawnFloatingText(
@@ -977,18 +1025,25 @@ export class GameScene extends Phaser.Scene {
 
   private buildFinalScreen(): void {
     this.finalGroup = this.add.container(0, 0);
-    const panel = drawPanel(this, CX, 400, 380, 700, { depth: 0 });
+    const panel = drawPanel(this, CX, 400, 390, 700, { depth: 0 });
 
     const heading = this.add
-      .text(CX, 110, "", {
+      .text(CX, 105, "", {
         ...TYPE.h1,
         color: THEME.textPrimary,
         align: "center",
       })
       .setOrigin(0.5)
       .setName("finalHeading");
+
+    const finalHero = this.addHero(CX, 220, 180);
+    if ("setName" in finalHero) {
+      (finalHero as Phaser.GameObjects.GameObject & { setName: (name: string) => Phaser.GameObjects.GameObject })
+        .setName("finalHero");
+    }
+
     const stats = this.add
-      .text(CX, 385, "", {
+      .text(CX, 380, "", {
         ...TYPE.body,
         color: THEME.textMuted,
         align: "center",
@@ -996,42 +1051,54 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setName("finalStats");
 
+    const chroniclePanel = drawPanel(this, CX, 525, 350, 125, {
+      depth: 0,
+      fillAlpha: 0.68,
+      borderAlpha: 0.35,
+      shadow: false,
+    });
+    const chronicleLabel = this.add
+      .text(CX, 470, tr(this.lang, "CHRONICLE · 旅の年代記", "CHRONICLE · JOURNEY RECORD"), {
+        fontSize: "11px",
+        color: "#d8b96d",
+        fontStyle: "700",
+        letterSpacing: 1,
+      })
+      .setOrigin(0.5);
+
     const retryBtn = makeButton(
       this,
       CX,
-      490,
+      700,
       300,
       52,
       tr(this.lang, "もう一度旅に出る", "Begin Another Journey"),
       () => this.startRun(),
-      {
-        fontSize: "15px",
-      },
+      { fontSize: "15px" },
     );
     const titleBtn = makeButton(
       this,
       CX,
-      555,
+      635,
       300,
       46,
       tr(this.lang, "タイトルへ戻る", "Back to Title"),
       () => this.showTitle(),
-      {
-        fontSize: "14px",
-      },
+      { fontSize: "14px" },
     );
 
     this.finalGroup.add([
       panel,
       heading,
-      this.addHero(CX, 225, 165),
+      finalHero,
       stats,
+      chroniclePanel,
+      chronicleLabel,
       retryBtn.container,
       titleBtn.container,
     ]);
-    // 最も応えた派閥のアイコン（見出しとステータスの間、64px）
     for (const faction of FACTIONS) {
-      const icon = this.addFactionIcon(faction, CX, 330, 50);
+      const icon = this.addFactionIcon(faction, CX, 326, 52);
       if (icon) {
         icon.setName(`icon_${faction}`).setVisible(false);
         this.finalGroup.add(icon);
@@ -1046,7 +1113,7 @@ export class GameScene extends Phaser.Scene {
     this.battleGroup.setVisible(false);
     this.reportGroup.setVisible(false);
 
-    saveBestStage(TOTAL_STAGES);
+    void saveBestStage(TOTAL_STAGES);
     const faction = dominantFaction(this.karma);
 
     const heading = this.finalGroup.getByName(
@@ -1055,7 +1122,16 @@ export class GameScene extends Phaser.Scene {
     const stats = this.finalGroup.getByName(
       "finalStats",
     ) as Phaser.GameObjects.Text;
-    heading.setText(tr(this.lang, "12年の旅、完結", "The 12-Year Journey is Complete"));
+    heading
+      .setText(tr(this.lang, "12年の旅、完結", "The 12-Year Journey is Complete"))
+      .setScale(0.78);
+    this.tweens.add({ targets: heading, scale: 1, duration: 300, ease: "Back.easeOut" });
+    this.cameras.main.flash(140, 210, 175, 95);
+    const finalHero = this.finalGroup.getByName("finalHero") as Phaser.GameObjects.GameObject & { setScale?: (value: number) => unknown } | null;
+    if (finalHero?.setScale) {
+      finalHero.setScale(0.94);
+      this.tweens.add({ targets: finalHero, scale: 1, duration: 360, ease: "Back.easeOut" });
+    }
     stats.setText(
       `${legendTitleText(this.lang, this.legendCounts.valor, this.legendCounts.mercy)}\n${tr(this.lang, "累計評価", "Total Evaluation")} ${this.runEvaluation} · ${factionLabel(this.lang, faction)}\n${deityName(this.lang, "valor")} ${this.legendCounts.valor} / ${deityName(this.lang, "mercy")} ${this.legendCounts.mercy}`,
     );
@@ -1070,12 +1146,12 @@ export class GameScene extends Phaser.Scene {
     const previous = this.finalGroup.getByName("chronicle");
     previous?.destroy();
     const book = this.add
-      .text(CX, 625, this.chronicle.slice(-2).join("\n"), {
-        fontSize: "12px",
+      .text(CX, 492, this.chronicle.slice(-3).join("\n"), {
+        fontSize: "11px",
         color: "#dacaab",
         align: "center",
-        lineSpacing: 6,
-        wordWrap: { width: 350, useAdvancedWrap: true },
+        lineSpacing: 5,
+        wordWrap: { width: 320, useAdvancedWrap: true },
       })
       .setOrigin(0.5, 0)
       .setName("chronicle");

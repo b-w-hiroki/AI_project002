@@ -97,12 +97,18 @@ function makeButton(
   onDown: () => void,
   onUp?: () => void,
 ): TouchButton {
+  const shadow = scene.add.circle(3, 5, Math.max(24, radius), 0x071018, 0.38);
+  const outer = scene.add.circle(0, 0, Math.max(24, radius), 0x142331, 0.98)
+    .setStrokeStyle(radius >= 34 ? 3 : 2, 0xd8eef7, 0.88);
   const bg = scene.add
-    .circle(0, 0, Math.max(24, radius), color, 0.86)
-    .setStrokeStyle(radius >= 34 ? 3 : 2, 0xe9f7ff, 0.84)
+    .circle(0, 0, Math.max(19, radius - 5), color, 0.92)
+    .setStrokeStyle(1.5, 0x7fb6c9, 0.78)
     .setInteractive({ useHandCursor: true });
-  const labelText = text(scene, 0, 0, label, radius >= 36 ? 17 : 13);
-  const buttonRoot = scene.add.container(x, y, [bg, labelText]);
+  const shine = scene.add.arc(0, -radius * 0.28, Math.max(10, radius * 0.52), 200, 340, false, 0xeafaff, 0.16);
+  const notchTop = scene.add.rectangle(0, -radius + 5, Math.max(10, radius * 0.34), 3, 0xd8eef7, 0.72);
+  const notchBottom = scene.add.rectangle(0, radius - 5, Math.max(10, radius * 0.34), 3, 0xd8eef7, 0.46);
+  const labelText = text(scene, 0, 0, label, radius >= 36 ? 17 : 13).setStroke("#071018", 4);
+  const buttonRoot = scene.add.container(x, y, [shadow, outer, bg, shine, notchTop, notchBottom, labelText]);
   buttonRoot.setSize(radius * 2, radius * 2);
 
   const release = () => {
@@ -345,7 +351,7 @@ function applyLayout(scene: Runtime, layout: ViewportLayout): void {
     scene.scale.resize(target.width, target.height);
   }
   const availableWidth = Math.max(1, layout.contentWidth - 18);
-  const availableHeight = Math.max(1, layout.contentHeight - (layout.isPortrait ? 82 : 8));
+  const availableHeight = Math.max(1, layout.contentHeight - 8);
   const fit = Math.min(availableWidth / target.width, availableHeight / target.height);
   scene.scale.canvas.style.setProperty("width", `${Math.floor(target.width * fit)}px`, "important");
   scene.scale.canvas.style.setProperty("height", `${Math.floor(target.height * fit)}px`, "important");
@@ -414,20 +420,28 @@ function refresh(scene: Runtime): void {
     ui.chrome.lineStyle(1.5, 0xffa197, 0.68).strokeRoundedRect(barX, y, barW, 12, 6);
   }
 
-  // Portraitだけ下部に薄い操作帯を置く。Landscapeでは戦場を最後まで見せる。
+  // Portraitはモック通り「戦場 → 状況帯 → 操作帯」の3段にする。
+  // 戦場と操作の間に残っていた無目的な空白を、判断に必要な情報だけへ使う。
   if (portrait) {
-    ui.chrome.fillStyle(0x06131d, 0.82).fillRect(0, 606, 450, 194);
-    ui.chrome.lineStyle(1, 0x72cbe8, 0.24).lineBetween(0, 606, 450, 606);
+    ui.chrome.fillStyle(0x0a1b26, 0.9).fillRoundedRect(10, 540, 430, 58, 14);
+    ui.chrome.lineStyle(1, 0x72cbe8, 0.3).strokeRoundedRect(10, 540, 430, 58, 14);
+    ui.chrome.fillStyle(0x06131d, 0.88).fillRect(0, 606, 450, 194);
+    ui.chrome.lineStyle(1, 0x72cbe8, 0.28).lineBetween(0, 606, 450, 606);
   }
 
   ui.playerStatus.setPosition(18, portrait ? 31 : 27).setText(`HP ${hp}/${maxHp}`);
   ui.stage.setPosition(width / 2, portrait ? 28 : 24).setText(`WAVE ${scene.wave ?? 1}`);
   ui.objective
-    .setPosition(width - 18, portrait ? 31 : 27)
-    .setText(boss ? "BOSS" : `${tr(scene.lang ?? "en", "残敵", "ENEMIES")} ${remaining}`);
+    .setPosition(portrait ? 225 : width - 18, portrait ? 558 : 27)
+    .setOrigin(portrait ? 0.5 : 1, 0.5)
+    .setText(portrait
+      ? (boss ? tr(scene.lang ?? "en", "BOSSの予兆を読んで斬り返せ", "Read the BOSS tell and counter") : `${tr(scene.lang ?? "en", "残敵", "ENEMIES")} ${remaining} · ${combo > 0 ? `${combo} COMBO · ` : ""}${tr(scene.lang ?? "en", "奥義", "OUGI")} ${Math.round(gaugeRatio * 100)}%`)
+      : (boss ? "BOSS" : `${tr(scene.lang ?? "en", "残敵", "ENEMIES")} ${remaining}`));
   ui.ougiStatus
-    .setPosition(portrait ? 325 : 337, portrait ? 80 : 48)
-    .setText(gaugeRatio >= 1 ? `${tr(scene.lang ?? "en", "奥義", "OUGI")} READY` : `${tr(scene.lang ?? "en", "奥義", "OUGI")} ${Math.round(gaugeRatio * 100)}%`);
+    .setPosition(portrait ? 225 : 337, portrait ? 582 : 48)
+    .setText(portrait
+      ? (gaugeRatio >= 1 ? `${tr(scene.lang ?? "en", "奥義", "OUGI")} READY` : "")
+      : (gaugeRatio >= 1 ? `${tr(scene.lang ?? "en", "奥義", "OUGI")} READY` : `${tr(scene.lang ?? "en", "奥義", "OUGI")} ${Math.round(gaugeRatio * 100)}%`));
 
   if (boss) {
     const phase = bossPhase(scene.time.now - (boss.bornAt ?? scene.time.now));

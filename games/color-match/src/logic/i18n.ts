@@ -1,12 +1,12 @@
+import { resolveJaEnLang } from "../../../shared/locale";
 export type Lang = "ja" | "en";
 
 export function detectLang(
   search = typeof window !== "undefined" ? window.location.search : "",
   browserLanguage = typeof navigator !== "undefined" ? navigator.language : "en",
+  sdkLocale?: string,
 ): Lang {
-  const forced = new URLSearchParams(search).get("lang");
-  if (forced === "ja" || forced === "en") return forced;
-  return browserLanguage.toLowerCase().startsWith("ja") ? "ja" : "en";
+  return resolveJaEnLang(search, browserLanguage, sdkLocale);
 }
 
 const STRINGS = {
@@ -80,6 +80,10 @@ export type StringKey = keyof typeof STRINGS.ja;
 
 export function t(lang: Lang, key: StringKey): string {
   return STRINGS[lang][key];
+}
+
+export function tr(lang: Lang, ja: string, en: string): string {
+  return lang === "ja" ? ja : en;
 }
 
 export function writingModeLabel(lang: Lang, mode: "hiragana" | "katakana" | "kanji" | "english"): string {

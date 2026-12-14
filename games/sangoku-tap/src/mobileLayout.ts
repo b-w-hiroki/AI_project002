@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { resultRewards } from "./logic/resultRewards";
 import { bindResponsiveScene, getResponsiveLayout, type ViewportLayout } from "../../shared/mobile";
 import { GENERAL_POOL } from "./logic/general";
 import {
@@ -22,6 +23,12 @@ type MethodTable = Record<string, SceneMethod | undefined>;
 type Troop = { ids: string[]; power: number; hp: number };
 type Runtime = Phaser.Scene & {
   root?: Phaser.GameObjects.Container;
+  phase?: "title" | "quest" | "gacha" | "breeding" | "roster";
+  titleGroup?: Phaser.GameObjects.Container;
+  questGroup?: Phaser.GameObjects.Container;
+  gachaGroup?: Phaser.GameObjects.Container;
+  breedingGroup?: Phaser.GameObjects.Container;
+  rosterGroup?: Phaser.GameObjects.Container;
   view?: "camp" | "formation" | "road" | "result";
   campaign?: Campaign;
   selectedRegion?: RegionId;
@@ -53,9 +60,10 @@ function invoke(scene: Runtime, key: string, ...args: unknown[]): unknown {
 }
 
 function label(scene: Phaser.Scene, root: Phaser.GameObjects.Container, x: number, y: number, value: string, size = 14, color = "#fff0d4", weight = "800"): Phaser.GameObjects.Text {
+  const readableSize = Math.max(size, 17);
   const t = scene.add.text(x, y, value, {
     fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", serif',
-    fontSize: `${size}px`,
+    fontSize: `${readableSize}px`,
     fontStyle: weight,
     color,
     align: "center",
@@ -82,12 +90,17 @@ function button(scene: Runtime, root: Phaser.GameObjects.Container, x: number, y
     const color = !enabled ? 0x373131 : down ? 0x7e221b : accent;
     g.fillStyle(0x000000, 0.3).fillRoundedRect(x - w / 2 + 3, y - h / 2 + 4, w, h, 13);
     g.fillStyle(color, 0.98).fillRoundedRect(x - w / 2, y - h / 2, w, h, 13);
-    g.fillStyle(0xffffff, enabled ? 0.1 : 0.03).fillRoundedRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h * 0.28, 10);
-    g.lineStyle(1.7, enabled ? 0xe7ba70 : 0x66605d, enabled ? 0.84 : 0.4).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    g.fillStyle(0x5b1713, enabled ? 0.34 : 0.08).fillRoundedRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 9);
+    g.fillStyle(0xffffff, enabled ? 0.12 : 0.03).fillRoundedRect(x - w / 2 + 6, y - h / 2 + 5, w - 12, Math.max(6, h * 0.2), 8);
+    g.lineStyle(2.4, enabled ? 0xe7ba70 : 0x66605d, enabled ? 0.9 : 0.4).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    g.lineStyle(1, enabled ? 0xffe1a2 : 0x77706b, enabled ? 0.5 : 0.2).strokeRoundedRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 9);
+    if (enabled) {
+      g.fillStyle(0xe7ba70, 0.82).fillCircle(x - w / 2 + 10, y, 2.2).fillCircle(x + w / 2 - 10, y, 2.2);
+    }
   };
   paint();
   root.add(g);
-  label(scene, root, x, y, value, h >= 54 ? 15 : 12, enabled ? "#fff2d4" : "#8e8580", "900");
+  label(scene, root, x, y, value, 19, enabled ? "#fff2d4" : "#8e8580", "900");
   const hit = scene.add.zone(x, y, w, Math.max(48, h)).setInteractive({ useHandCursor: enabled });
   root.add(hit);
   hit.on("pointerdown", () => { if (enabled) { paint(true); action(); } });
@@ -145,14 +158,14 @@ function renderCamp(scene: Runtime, root: Phaser.GameObjects.Container): void {
 
   header(scene, root, tr(scene.lang ?? "en", "三国ポチポチ", "Sangoku Tap"), tr(scene.lang ?? "en", "戦略地図 — 武将を率い、天下への道を選べ", "Strategy Map — Lead your generals toward unification"));
 
-  panel(scene, root, 285, 243, 520, 332, 0x17110f, region.accent, 0.62, 16);
+  panel(scene, root, 300, 243, 550, 332, 0x17110f, region.accent, 0.62, 16);
   const map = scene.add.graphics();
   root.add(map);
-  const pts = [{ x: 115, y: 330 }, { x: 285, y: 245 }, { x: 455, y: 145 }];
-  map.lineStyle(5, 0xf0c06a, 0.7).beginPath().moveTo(115, 330).lineTo(285, 245).lineTo(455, 145).strokePath();
+  const pts = [{ x: 110, y: 330 }, { x: 295, y: 245 }, { x: 480, y: 145 }];
+  map.lineStyle(5, 0xf0c06a, 0.7).beginPath().moveTo(110, 330).lineTo(295, 245).lineTo(480, 145).strokePath();
   for (let i = 0; i < 24; i++) {
     const t = i / 23;
-    const x = t < 0.5 ? 115 + (285 - 115) * (t * 2) : 285 + (455 - 285) * ((t - 0.5) * 2);
+    const x = t < 0.5 ? 110 + (295 - 110) * (t * 2) : 295 + (480 - 295) * ((t - 0.5) * 2);
     const y = t < 0.5 ? 330 + (245 - 330) * (t * 2) : 245 + (145 - 245) * ((t - 0.5) * 2);
     map.fillStyle(0xffe7ac, 0.8).fillCircle(x, y, i % 5 === 0 ? 4 : 2);
   }
@@ -176,7 +189,7 @@ function renderCamp(scene: Runtime, root: Phaser.GameObjects.Container): void {
     });
   });
 
-  panel(scene, root, 665, 218, 240, 286, 0x141111, region.accent, 0.94, 15);
+  panel(scene, root, 680, 218, 210, 286, 0x141111, region.accent, 0.94, 15);
   label(scene, root, 665, 93, `${tr(scene.lang ?? "en", "第", "Chapter ")}${REGIONS.findIndex((item) => item.id === region.id) + 1}${tr(scene.lang ?? "en", "章", "")}`, 10, "#dcb977", "900");
   label(scene, root, 665, 119, regionText(scene.lang ?? "en", region).name, 23, "#fff0d1", "900");
   label(scene, root, 665, 148, regionText(scene.lang ?? "en", region).subtitle, 10, "#dac6a7", "700");
@@ -185,15 +198,15 @@ function renderCamp(scene: Runtime, root: Phaser.GameObjects.Container): void {
   label(scene, root, 665, 239, `${tr(scene.lang ?? "en", "収穫", "Reward")} ×${region.reward.toFixed(1)}\n${tr(scene.lang ?? "en", "初踏破 功績+5 / Rare装備", "First Clear: Merit +5 / Rare Gear")}`, 11, "#ebd6b0", "700");
 
   const party = scene.party ?? [];
-  party.slice(0, 3).forEach((id, i) => portrait(scene, root, id, 596 + i * 70, 303, 62, 82));
+  party.slice(0, 3).forEach((id, i) => portrait(scene, root, id, 622 + i * 58, 303, 52, 76));
   if (!party.length) label(scene, root, 665, 303, tr(scene.lang ?? "en", "編成で武将を選ぼう", "Choose generals in Formation"), 11, "#bfae92", "700");
   const arena = troop ? arenaSnapshot(troop as never, scene.campaign, loadBestDistance()) : null;
   if (arena) {
     label(scene, root, 665, 344, arenaSummary(arena), 9, arena.rank <= 3 ? "#f2cf86" : "#bfcdbf", "800");
   }
 
-  button(scene, root, 596, 389, 100, 50, tr(scene.lang ?? "en", "編成", "Formation"), () => { scene.view = "formation"; invoke(scene, "render"); }, true, 0x3d4b50);
-  button(scene, root, 700, 389, 184, 54, tr(scene.lang ?? "en", "出陣", "Sortie"), () => {
+  button(scene, root, 615, 389, 84, 50, tr(scene.lang ?? "en", "編成", "Formation"), () => { scene.view = "formation"; invoke(scene, "render"); }, true, 0x3d4b50);
+  button(scene, root, 710, 389, 166, 58, tr(scene.lang ?? "en", "出陣", "Sortie"), () => {
     if (!troop || !canSortie || !scene.selectedRegion) return;
     scene.run = newExpedition(troop as never, scene.selectedRegion);
     saveExpedition(scene.run);
@@ -312,9 +325,13 @@ function renderResult(scene: Runtime, root: Phaser.GameObjects.Container): void 
 
   panel(scene, root, 665, 225, 240, 310, 0x151313, 0xd3a657, 0.96, 15);
   label(scene, root, 665, 105, tr(scene.lang ?? "en", "戦果", "Results"), 11, "#dcb977", "900");
-  label(scene, root, 665, 151, `${run.loot} ${tr(scene.lang ?? "en", "銭", "Coins")}`, 30, "#f4cb7f", "900");
-  label(scene, root, 665, 198, run.status === "clear" ? tr(scene.lang ?? "en", "Rare装備 +1", "Rare Gear +1") : run.status !== "defeat" && run.step >= 3 ? tr(scene.lang ?? "en", "Common装備 +1", "Common Gear +1") : tr(scene.lang ?? "en", "装備報酬なし", "No Gear Reward"), 12, "#f1dfc0", "800");
-  label(scene, root, 665, 234, `${tr(scene.lang ?? "en", "功績", "Merit")} +${scene.earnedMerit ?? 0}`, 16, "#9cdbc3", "900");
+  const rewards = resultRewards(run, scene.earnedMerit ?? 0, scene.lang ?? "en");
+  rewards.forEach((reward, index) => {
+    const text = label(scene, root, 665, ([151, 198, 234][index] ?? 234), reward.text,
+      reward.earned ? (index === 0 ? 26 : 22) : 17,
+      reward.earned ? (reward.kind === "merit" ? "#9cdbc3" : "#f4cb7f") : "#b7afa1", "900");
+    text.setName(`result-reward-${reward.kind}`);
+  });
   button(scene, root, 665, 298, 205, 54, tr(scene.lang ?? "en", "戦略地図へ", "Strategy Map"), () => {
     const next = REGIONS.find((r) => isUnlocked(scene.campaign!, r.id) && !scene.campaign!.cleared.includes(r.id));
     scene.view = "camp";
@@ -352,7 +369,7 @@ function bindExpeditionOrientation(scene: Runtime): void {
       scene.scale.resize(target.width, target.height);
     }
     const availableWidth = Math.max(1, layout.contentWidth - 18);
-    const availableHeight = Math.max(1, layout.contentHeight - (layout.isPortrait ? 82 : 8));
+    const availableHeight = Math.max(1, layout.contentHeight - 8);
     const fit = Math.min(availableWidth / target.width, availableHeight / target.height);
     scene.scale.canvas.style.setProperty("width", `${Math.floor(target.width * fit)}px`, "important");
     scene.scale.canvas.style.setProperty("height", `${Math.floor(target.height * fit)}px`, "important");
@@ -363,6 +380,115 @@ function bindExpeditionOrientation(scene: Runtime): void {
       scene.scale.baseSize.height / scene.scale.canvasBounds.height,
     );
     invoke(scene, "render");
+  });
+}
+
+function fitLandscapeCanvas(scene: Phaser.Scene, layout: ViewportLayout): void {
+  const target = { width: 800, height: 450 };
+  if (scene.scale.gameSize.width !== target.width || scene.scale.gameSize.height !== target.height) {
+    scene.scale.resize(target.width, target.height);
+  }
+  const availableWidth = Math.max(1, layout.contentWidth - 18);
+  const availableHeight = Math.max(1, layout.contentHeight - 8);
+  const fit = Math.min(availableWidth / target.width, availableHeight / target.height);
+  scene.scale.canvas.style.setProperty("width", `${Math.floor(target.width * fit)}px`, "important");
+  scene.scale.canvas.style.setProperty("height", `${Math.floor(target.height * fit)}px`, "important");
+  scene.scale.canvas.style.setProperty("margin", "0 auto", "important");
+  scene.scale.updateBounds();
+  scene.scale.displayScale.set(
+    scene.scale.baseSize.width / scene.scale.canvasBounds.width,
+    scene.scale.baseSize.height / scene.scale.canvasBounds.height,
+  );
+}
+
+function managementGroups(scene: Runtime): Phaser.GameObjects.Container[] {
+  return [scene.titleGroup, scene.questGroup, scene.gachaGroup, scene.breedingGroup, scene.rosterGroup]
+    .filter((group): group is Phaser.GameObjects.Container => !!group);
+}
+
+function restoreManagementPhase(scene: Runtime): void {
+  const method = scene.phase === "quest"
+    ? "showQuest"
+    : scene.phase === "gacha"
+      ? "showGacha"
+      : scene.phase === "breeding"
+        ? "showBreeding"
+        : scene.phase === "roster"
+          ? "showRoster"
+          : "showTitle";
+  invoke(scene, method);
+}
+
+function renderLandscapeHome(scene: Runtime, root: Phaser.GameObjects.Container): void {
+  background(scene, root, 0xe2b27a);
+  header(
+    scene,
+    root,
+    tr(scene.lang ?? "en", "三国ポチポチ", "Sangoku Tap"),
+    tr(scene.lang ?? "en", "本陣から編成し、戦略地図へ進軍する", "Form your army at base, then advance on the strategy map"),
+  );
+
+  panel(scene, root, 236, 258, 430, 344, 0x21140f, 0xc89855, 0.95, 18);
+  if (scene.textures.exists("st-generated-capital-bg")) {
+    root.add(scene.add.image(236, 258, "st-generated-capital-bg").setDisplaySize(412, 326).setAlpha(0.55));
+  }
+  if (scene.textures.exists("st-generated-hero")) {
+    // Treat the existing backed artwork as a framed portrait, never a floating cutout.
+    panel(scene, root, 178, 258, 182, 326, 0xe1cba8, 0xc89855, 1, 8);
+    root.add(scene.add.image(178, 268, "st-generated-hero").setDisplaySize(168, 310).setBlendMode(Phaser.BlendModes.MULTIPLY).setName("landscape-home-hero"));
+  } else if (scene.textures.exists("st-general-hakuen")) {
+    root.add(scene.add.image(218, 275, "st-general-hakuen").setDisplaySize(190, 300));
+  }
+  label(scene, root, 350, 142, tr(scene.lang ?? "en", "主公の本陣", "LORD'S BASE"), 28, "#fff1c8", "900").setStroke("#5d1d15", 5);
+  label(scene, root, 350, 181, tr(scene.lang ?? "en", "武将と天下統一へ", "Lead your generals"), 17, "#f6d69d", "800");
+
+  panel(scene, root, 628, 244, 300, 330, 0x15100f, 0xd3a657, 0.96, 18);
+  label(scene, root, 628, 103, tr(scene.lang ?? "en", "出撃準備", "READY TO DEPLOY"), 27, "#fff0d1", "900");
+  label(scene, root, 628, 151, `${tr(scene.lang ?? "en", "銭", "Coins")} ${loadCurrency()}`, 21, "#f4cb7f", "900");
+  label(scene, root, 628, 188, `${tr(scene.lang ?? "en", "最高進軍", "Best March")} ${loadBestDistance()}`, 17, "#e8d6b8", "800");
+  label(scene, root, 628, 230, tr(scene.lang ?? "en", "地図で武将編成 → 出撃", "On the map: form squad → sortie"), 17, "#e8d6b8", "800");
+  button(scene, root, 628, 298, 252, 68, tr(scene.lang ?? "en", "戦略地図へ", "Strategy Map"), () => {
+    scene.scene.start("ExpeditionScene");
+  }, true, 0xa72f22);
+  label(scene, root, 628, 365, tr(scene.lang ?? "en", "編成・戦闘も横画面対応", "Formation & battle stay landscape"), 17, "#f2cf98", "800");
+}
+
+function renderGameLandscape(scene: Runtime): void {
+  destroyMobile(scene);
+  const layout = getResponsiveLayout(scene as never);
+  if (!layout || layout.isPortrait) {
+    if (scene.scale.gameSize.width !== 450 || scene.scale.gameSize.height !== 800) {
+      scene.scale.resize(450, 800);
+    }
+    restoreManagementPhase(scene);
+    return;
+  }
+
+  managementGroups(scene).forEach(group => group.setVisible(false));
+  fitLandscapeCanvas(scene, layout);
+  const root = scene.add.container(0, 0).setDepth(5000).setName("sangoku-landscape-home");
+  mobileRoots.set(scene, root);
+  if (scene.phase === "title") {
+    renderLandscapeHome(scene, root);
+    return;
+  }
+
+  background(scene, root);
+  panel(scene, root, 400, 225, 560, 250, 0x15100f, 0xd3a657, 0.97, 18);
+  label(scene, root, 400, 170, tr(scene.lang ?? "en", "管理画面は縦向き表示です", "Management screens use portrait layout"), 27, "#fff0d1", "900");
+  label(scene, root, 400, 220, tr(scene.lang ?? "en", "戦略地図・編成・戦闘は横画面で操作できます", "Strategy map, formation, and battle are playable in landscape"), 17, "#e8d6b8", "800");
+  button(scene, root, 400, 292, 260, 62, tr(scene.lang ?? "en", "本陣へ戻る", "Return to Base"), () => {
+    invoke(scene, "showTitle");
+    renderGameLandscape(scene);
+  });
+}
+
+function bindGameOrientation(scene: Runtime): void {
+  if (boundScenes.has(scene)) return;
+  boundScenes.add(scene);
+  bindResponsiveScene(scene as never, (layout: ViewportLayout) => {
+    if (!layout.isPortrait) fitLandscapeCanvas(scene, layout);
+    renderGameLandscape(scene);
   });
 }
 
@@ -387,16 +513,14 @@ export function installSangokuMobileLayout(): void {
     };
   }
 
-  // Management screens remain portrait-first so gacha/equipment flows stay intact.
   const gameProto = GameScene.prototype as unknown as MethodTable;
   const gameCreate = gameProto.create;
   if (gameCreate && !gameProto.__mobileCreate) {
     gameProto.__mobileCreate = gameCreate;
     gameProto.create = function (this: Phaser.Scene, ...args: unknown[]): unknown {
-      if (this.scale.gameSize.width !== 450 || this.scale.gameSize.height !== 800) {
-        this.scale.resize(450, 800);
-      }
-      return gameCreate.apply(this, args);
+      const result = gameCreate.apply(this, args);
+      bindGameOrientation(this as Runtime);
+      return result;
     };
   }
 }

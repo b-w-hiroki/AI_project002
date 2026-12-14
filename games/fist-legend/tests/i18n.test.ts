@@ -10,10 +10,10 @@ import {
 } from "../src/logic/i18n";
 
 describe("Fist Legend i18n", () => {
-  it("uses Japanese only for Japanese locales and English otherwise", () => {
+  it("uses Japanese by default regardless of browser locale", () => {
     expect(detectLang("", "ja-JP")).toBe("ja");
-    expect(detectLang("", "en-US")).toBe("en");
-    expect(detectLang("", "fr-FR")).toBe("en");
+    expect(detectLang("", "en-US")).toBe("ja");
+    expect(detectLang("", "fr-FR")).toBe("ja");
   });
 
   it("supports query override for QA", () => {
@@ -28,5 +28,14 @@ describe("Fist Legend i18n", () => {
     expect(gachaName("en", "ougi_hyakuretsu", "百裂拳")).toBe("Hundred Fists");
     expect(storyTitle("en", "dojo_breaker", "第一章・道場破り")).toContain("Chapter 1");
     expect(tr("en", "勝利", "Victory")).toBe("Victory");
+  });
+});
+
+
+describe("CrazyGames locale priority", () => {
+  it("prefers SDK locale over browser locale while query override stays highest", () => {
+    expect(detectLang("", "en-US", "ja-JP")).toBe("ja");
+    expect(detectLang("", "ja-JP", "en-US")).toBe("en");
+    expect(detectLang("?lang=ja", "en-US", "en-US")).toBe("ja");
   });
 });

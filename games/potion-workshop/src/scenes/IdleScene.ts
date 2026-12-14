@@ -30,7 +30,7 @@ import {
   productionPerSec,
   tick,
 } from "../logic/economy";
-import { achievementName, detectLang, generatorName, Lang, t, toggleLang } from "../logic/i18n";
+import { achievementName, detectLang, generatorName, Lang, t, toggleLang, townDesc, townName } from "../logic/i18n";
 import {
   AnalyticsData,
   loadAnalytics,
@@ -42,6 +42,7 @@ import {
 } from "../logic/analytics";
 import { exportSaveJson, load, parseSaveJson, save } from "../logic/save";
 import { nextTownChoices, townForState } from "../logic/towns";
+import { nextObjective } from "../logic/nextObjective";
 import { sfx } from "../platform/audio";
 import { cg } from "../platform/crazygames";
 import {
@@ -90,6 +91,7 @@ export class IdleScene extends Phaser.Scene {
   private rateText!: Phaser.GameObjects.Text;
   private essenceText!: Phaser.GameObjects.Text;
   private brewText: Phaser.GameObjects.Text | null = null;
+  private brewHint: Phaser.GameObjects.Text | null = null;
   private langText!: Phaser.GameObjects.Text;
   private soundIcon!: Phaser.GameObjects.Graphics;
   private clickCard!: ActionCard;
@@ -100,6 +102,7 @@ export class IdleScene extends Phaser.Scene {
   private prestigeGlowTween?: Phaser.Tweens.Tween;
   private prestigeWasAffordable = false;
   private footerStatsText!: Phaser.GameObjects.Text;
+  private objectiveText!: Phaser.GameObjects.Text;
   private townGlow!: Phaser.GameObjects.Graphics;
   private townText!: Phaser.GameObjects.Text;
   private lastTownIndex = -1;
@@ -126,11 +129,32 @@ export class IdleScene extends Phaser.Scene {
   preload(): void {
     this.load.image("pw-bg-workshop", "images/pw-bg-workshop.png");
     this.load.image("pw-hero-alchemist", "images/pw-hero-alchemist.png");
+    this.load.image(
+      "pw-hero-stirring-v2",
+      "images/generated/characters/pw-hero-stirring-v2.png",
+    );
+    this.load.image("pw-approved-cat-visible", "images/mock-extracts/pw-approved-cat-visible.png");
     this.load.image("pw-cauldron-icon", "images/pw-cauldron-icon.png");
     this.load.image("pw-dragon-icon", "images/pw-dragon-icon.png");
   }
 
   create(): void {
+    // A Phaser Scene instance is reused after restart. Drop references to objects
+    // destroyed by the previous shutdown before rebuilding the live UI.
+    this.qtyButtons = [];
+    this.rows = [];
+    this.refreshCallbacks = [];
+    this.brewText = null;
+    this.brewHint = null;
+    this.contractModal = null;
+    this.townChoiceModal = null;
+    this.workshopSignature = "";
+    this.lastTownIndex = -1;
+    this.prestigeGlowTween = undefined;
+    this.prestigeWasAffordable = false;
+    this.welcomeGained = 0;
+    this.lastSave = 0;
+
     this.analytics = recordSessionStart(
       loadAnalytics(localStorage),
       Date.now(),
@@ -156,9 +180,10 @@ export class IdleScene extends Phaser.Scene {
     this.buildBrewArea(mascot);
     this.buildGeneratorList();
     this.buildSaveTools();
-    const orders = this.makeSmallButton(660, 715, 190, "", () =>
+    const orders = this.makeSmallButton(665, 715, 210, "", () =>
       this.showContracts(),
     );
+    orders.label.setStyle({ fontSize: "14px", fontStyle: "700" });
     this.registerRefresh(() =>
       orders.label.setText(this.lang === "ja" ? "街の注文" : "Town orders"),
     );
@@ -210,19 +235,6 @@ export class IdleScene extends Phaser.Scene {
     // refreshTownGlow() が行う（townText 等ヘッダー要素の生成が buildBackground より後のため）
     this.townGlow = this.add.graphics();
 
-    for (let i = 0; i < 14; i++) {
-      const x = Phaser.Math.Between(20, 780);
-      const y = Phaser.Math.Between(140, 700);
-      const bubble = this.add.circle(x, y, Phaser.Math.Between(2, 5), 0xffffff, 0.55);
-      this.tweens.add({
-        targets: bubble,
-        y: y - Phaser.Math.Between(30, 80),
-        alpha: 0,
-        duration: Phaser.Math.Between(4000, 9000),
-        repeat: -1,
-        delay: Phaser.Math.Between(0, 4000),
-      });
-    }
   }
 
   /**
@@ -231,7 +243,7 @@ export class IdleScene extends Phaser.Scene {
    */
   private buildZonePanels(): void {
     // 転生ボタン（y=525,h=64→下端557）とパネル下端の間に十分な余白を確保する
-    drawPanel(this, 160, 360, 300, 450, {
+    drawPanel(this, 160, 370, 300, 470, {
       radius: 18,
       fillColor: ELEVATION.zone,
       fillAlpha: 0.9,
@@ -258,8 +270,9 @@ export class IdleScene extends Phaser.Scene {
    * （画像が無い場合は buildBrewArea() 側が単色円のフォールバックボタンを描く）
    */
   private buildAlchemistMascot(): Phaser.GameObjects.Image | null {
-    if (!this.textures.exists("pw-hero-alchemist")) return null;
-    return this.add.image(160, 200, "pw-hero-alchemist").setDisplaySize(220, 220);
+    const key = "pw-hero-alchemist";
+    if (!this.textures.exists(key)) return null;
+    return this.add.image(145, 218, key).setDisplaySize(238, 258).setOrigin(0.5, 0.55);
   }
 
   private buildHeader(): void {
@@ -325,6 +338,23 @@ export class IdleScene extends Phaser.Scene {
       // タップ可能であることが伝わるよう、常時ゆっくり上下に揺れるアイドルアニメーションを付与
       this.tweens.add({ targets: mascot, y: mascot.y - 6, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       mascot.on("pointerdown", () => this.onBrewTap([mascot], glow));
+      this.brewHint = this.add
+        .text(160, 348, this.lang === "ja" ? "錬金術師をタップして調合" : "Tap the alchemist to brew", {
+          ...TYPE.small,
+          fontSize: "13px",
+          color: "#5d6f86",
+          backgroundColor: "#ffffffcc",
+          padding: { x: 10, y: 5 },
+        })
+        .setOrigin(0.5);
+      this.tweens.add({
+        targets: this.brewHint,
+        alpha: { from: 0.55, to: 1 },
+        duration: 850,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
     }
 
     // 購入数セレクター（クリック強化に使う一括購入数）。選択中はクリック強化カードと同じ金色で統一する
@@ -419,6 +449,30 @@ export class IdleScene extends Phaser.Scene {
     const gain = this.state.clickPower * essenceMultiplier(this.state);
     this.state = click(this.state);
     this.playSound(sfx.click);
+    if (this.brewHint?.visible) {
+      this.tweens.killTweensOf(this.brewHint);
+      this.tweens.add({
+        targets: this.brewHint,
+        alpha: 0,
+        y: this.brewHint.y - 10,
+        duration: 180,
+        onComplete: () => this.brewHint?.setVisible(false),
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      const angle = (-Math.PI * 0.85) + i * (Math.PI * 0.55);
+      const spark = this.add.circle(160, 205, 4, i % 2 ? 0xa6e8ff : 0xffd76a, 0.9);
+      this.tweens.add({
+        targets: spark,
+        x: 160 + Math.cos(angle) * 54,
+        y: 205 + Math.sin(angle) * 44,
+        alpha: 0,
+        scale: 0.25,
+        duration: 260,
+        ease: "Cubic.easeOut",
+        onComplete: () => spark.destroy(),
+      });
+    }
     this.tweens.add({
       targets: bounceTargets,
       scaleX: "*=0.94",
@@ -487,8 +541,25 @@ export class IdleScene extends Phaser.Scene {
       shadow: false,
     });
     this.footerStatsText = this.add
-      .text(400, 630, "", { ...TYPE.small, color: THEME.textMuted, align: "center" })
+      .text(400, 630, "", {
+        ...TYPE.small,
+        fontSize: "11px",
+        color: THEME.textMuted,
+        align: "center",
+        lineSpacing: 5,
+      })
       .setOrigin(0.5);
+
+    this.objectiveText = this.add
+      .text(400, 670, "", {
+        ...TYPE.small,
+        fontSize: "12px",
+        fontStyle: "700",
+        color: "#356b5a",
+        align: "center",
+      })
+      .setOrigin(0.5)
+      .setName("next-objective");
 
     const exportButton = this.makeSmallButton(220, 715, 200, "", () => this.doExport());
     this.registerRefresh(() => exportButton.label.setText(t(this.lang, "exportButton")));
@@ -504,10 +575,49 @@ export class IdleScene extends Phaser.Scene {
     const hours = Math.floor(this.analytics.totalPlaytimeSec / 3600);
     const minutes = Math.floor((this.analytics.totalPlaytimeSec % 3600) / 60);
     this.footerStatsText.setText(
-      `${t(this.lang, "footerLifetimeBrewed")}: ${formatNumber(this.state.lifetimeBrewed)}  |  ` +
-        `${t(this.lang, "achievementsButton")}: ${unlockedCount}/${totalCount}  |  ` +
-        `${t(this.lang, "footerPrestigeCount")}: ${this.state.prestigeCount}  |  ` +
-        `${t(this.lang, "footerPlaytime")}: ${hours}h ${minutes}m`,
+      `${t(this.lang, "footerLifetimeBrewed")}: ${formatNumber(this.state.lifetimeBrewed)}   ·   ${t(this.lang, "achievementsButton")}: ${unlockedCount}/${totalCount}\n` +
+        `${t(this.lang, "footerPrestigeCount")}: ${this.state.prestigeCount}   ·   ${t(this.lang, "footerPlaytime")}: ${hours}h ${minutes}m`,
+    );
+  }
+
+  private refreshNextObjective(): void {
+    const objective = nextObjective(this.state);
+    const progress = objective.target > 0
+      ? `${formatNumber(objective.current)} / ${formatNumber(objective.target)}`
+      : "";
+
+    if (objective.kind === "ascend") {
+      this.objectiveText.setText(
+        this.lang === "ja"
+          ? `次の目標：新しい街へ転生 · +${formatNumber(objective.essenceGain ?? 0)} ✨`
+          : `NEXT: Ascend to a new town · +${formatNumber(objective.essenceGain ?? 0)} ✨`,
+      );
+      return;
+    }
+
+    if (objective.kind === "contract") {
+      this.objectiveText.setText(
+        this.lang === "ja"
+          ? `次の目標：街の注文 ${(objective.contractIndex ?? 0) + 1} · ${progress}`
+          : `NEXT: Town order ${(objective.contractIndex ?? 0) + 1} · ${progress}`,
+      );
+      return;
+    }
+
+    if (objective.kind === "demand_generator") {
+      const label = generatorName(this.lang, objective.generatorId ?? "");
+      this.objectiveText.setText(
+        this.lang === "ja"
+          ? `次の目標：需要設備「${label}」を増設 · ${progress}`
+          : `NEXT: Build town-demand ${label} · ${progress}`,
+      );
+      return;
+    }
+
+    this.objectiveText.setText(
+      this.lang === "ja"
+        ? `次の目標：転生へ向けて調合 · ${Math.floor(objective.ratio * 100)}%`
+        : `NEXT: Brew toward Ascension · ${Math.floor(objective.ratio * 100)}%`,
     );
   }
 
@@ -579,10 +689,11 @@ export class IdleScene extends Phaser.Scene {
   }
 
   private showWelcomeModal(gained: number): void {
+    const heroKey = "pw-hero-alchemist";
     this.showModal(
       `${t(this.lang, "welcomeTitle")}\n\n${t(this.lang, "welcomeBack", { n: formatNumber(gained) })}`,
       undefined,
-      "pw-hero-alchemist",
+      heroKey,
     );
   }
 
@@ -655,6 +766,9 @@ export class IdleScene extends Phaser.Scene {
   private refreshStaticTexts(): void {
     this.titleText.setText(t(this.lang, "title"));
     this.brewText?.setText(t(this.lang, "brew"));
+    if (this.brewHint?.visible) {
+      this.brewHint.setText(this.lang === "ja" ? "錬金術師をタップして調合" : "Tap the alchemist to brew");
+    }
     this.langText.setText(t(this.lang, "langButton"));
     this.soundIcon.destroy();
     this.soundIcon = drawSpeakerIcon(this, 700, 26, this.soundOn, 18);
@@ -664,6 +778,7 @@ export class IdleScene extends Phaser.Scene {
   private refreshUI(deltaSec = 0): void {
     this.refreshWorkshopDecor();
     this.refreshFooterStats();
+    this.refreshNextObjective();
     this.refreshTownGlow();
     const displayedPotions = this.potionCounter.next(this.state.potions, deltaSec);
     this.potionText.setText(`${formatNumber(displayedPotions)} ${t(this.lang, "potions")}`);
@@ -922,7 +1037,7 @@ export class IdleScene extends Phaser.Scene {
       },
     );
     const title = this.add
-      .text(centerX, layout.titleY, "次の街を選ぶ", {
+      .text(centerX, layout.titleY, this.lang === "ja" ? "次の街を選ぶ" : "Choose Your Next Town", {
         fontSize: `${layout.titleSize}px`,
         color: "#3d332a",
         fontStyle: "700",
@@ -932,7 +1047,9 @@ export class IdleScene extends Phaser.Scene {
       .text(
         centerX,
         layout.subY,
-        `転生で Essence +${formatNumber(gained)} · 街ごとに需要と注文報酬が変化`,
+        this.lang === "ja"
+          ? `転生で Essence +${formatNumber(gained)} · 街ごとに需要と注文報酬が変化`
+          : `Ascend for Essence +${formatNumber(gained)} · Each town changes demand and order rewards`,
         {
           fontSize: `${portrait ? 13 : 15}px`,
           color: "#675848",
@@ -975,7 +1092,7 @@ export class IdleScene extends Phaser.Scene {
         borderAlpha: 0.95,
       });
       const heading = this.add
-        .text(cardLayout.x, headingY, town.name, {
+        .text(cardLayout.x, headingY, townName(this.lang, town.index, town.cycle, town.name), {
           fontSize: `${layout.headingSize}px`,
           color: "#30483e",
           fontStyle: "700",
@@ -987,7 +1104,7 @@ export class IdleScene extends Phaser.Scene {
         .text(
           cardLayout.x,
           descY,
-          `${town.desc}\n\n需要: ${town.demandGeneratorId ? `${generatorName(this.lang, town.demandGeneratorId)} ×1.5` : "通常生産"}\n注文評判: ×${town.contractRewardMultiplier}`,
+          `${townDesc(this.lang, town.index, town.desc)}\n\n${this.lang === "ja" ? "需要" : "Demand"}: ${town.demandGeneratorId ? `${generatorName(this.lang, town.demandGeneratorId)} ×1.5` : this.lang === "ja" ? "通常生産" : "Standard production"}\n${this.lang === "ja" ? "注文評判" : "Order rep"}: ×${town.contractRewardMultiplier}`,
           {
             fontSize: `${layout.descSize}px`,
             color: "#516157",
@@ -1005,7 +1122,7 @@ export class IdleScene extends Phaser.Scene {
         .lineStyle(2, 0xffffff, 0.55)
         .strokeRoundedRect(cardLayout.x - buttonW / 2, buttonY - buttonH / 2, buttonW, buttonH, 13);
       const label = this.add
-        .text(cardLayout.x, buttonY, "この街へ転生", {
+        .text(cardLayout.x, buttonY, this.lang === "ja" ? "この街へ転生" : "Ascend to This Town", {
           fontSize: `${portrait ? 15 : 16}px`,
           color: "#ffffff",
           fontStyle: "700",
@@ -1020,7 +1137,7 @@ export class IdleScene extends Phaser.Scene {
     });
 
     const close = this.add
-      .text(centerX, layout.closeY, "今回は戻る", {
+      .text(centerX, layout.closeY, this.lang === "ja" ? "今回は戻る" : "Back for Now", {
         fontSize: `${portrait ? 15 : 16}px`,
         color: "#6d6258",
       })

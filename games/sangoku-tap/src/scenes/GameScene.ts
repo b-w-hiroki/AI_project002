@@ -73,6 +73,11 @@ const GENERAL_ART: Readonly<Record<string, string>> = {
   gen_ashigaru: "st-general-ashigaru",
 };
 const BG_KEY = "st-bg-battlefield";
+const GENERATED_HERO_KEY = "st-generated-hero";
+const APPROVED_HOME_HERO_KEY = "st-approved-home-hero";
+const APPROVED_LORD_AVATAR_KEY = "st-approved-lord-avatar";
+const GENERATED_CAPITAL_BG_KEY = "st-generated-capital-bg";
+const GENERATED_DEPLOY_UI_KEY = "st-generated-deploy-ui";
 /** 立ち絵の縦横比（384:512） */
 const ART_ASPECT = 384 / 512;
 
@@ -119,6 +124,11 @@ export class GameScene extends Phaser.Scene {
     // 画像はすべて任意。404 でも Phaser は警告を出すだけでゲームは続行し、各利用箇所で
     // textures.exists() を確認して Graphics 描画にフォールバックする
     this.load.image(BG_KEY, "images/st-bg-battlefield.png");
+    this.load.image(GENERATED_HERO_KEY, "images/generated/characters/st-hero-protagonist.webp");
+    this.load.image(APPROVED_HOME_HERO_KEY, "images/mock-extracts/st-approved-home-hero-visible.png");
+    this.load.image(APPROVED_LORD_AVATAR_KEY, "images/mock-extracts/st-approved-lord-avatar.png");
+    this.load.image(GENERATED_CAPITAL_BG_KEY, "images/generated/backgrounds/st-bg-capital.webp");
+    this.load.image(GENERATED_DEPLOY_UI_KEY, "images/generated/ui/st-ui-deploy-button.webp");
     for (const key of Object.values(GENERAL_ART))
       this.load.image(key, `images/${key}.png`);
   }
@@ -160,8 +170,24 @@ export class GameScene extends Phaser.Scene {
   // ---------- タイトル ----------
 
   private buildTitleScreen(): void {
+    const legacyHome = new URLSearchParams(window.location.search).get("legacyHome") === "1";
+    if (!legacyHome && this.textures.exists(APPROVED_HOME_HERO_KEY)) {
+      this.buildApprovedTitleScreen();
+      return;
+    }
     this.titleGroup = this.add.container(0, 0);
     const hasArt = this.textures.exists(BG_KEY);
+    const hasGeneratedHero = this.textures.exists(GENERATED_HERO_KEY);
+    const hasGeneratedCapital = this.textures.exists(GENERATED_CAPITAL_BG_KEY);
+
+    if (hasGeneratedCapital) {
+      const capital = this.add.image(CX, 330, GENERATED_CAPITAL_BG_KEY).setDisplaySize(450, 300).setAlpha(0.52);
+      this.titleGroup.add(capital);
+    }
+    if (hasGeneratedHero) {
+      const hero = this.add.image(92, 390, GENERATED_HERO_KEY).setDisplaySize(118, 264).setAlpha(0.98);
+      this.titleGroup.add(hero);
+    }
 
     // 上部帯: タイトル+資源ピル。イラストが見えるよう帯は薄めにする
     const topBar = this.add.graphics();
@@ -190,6 +216,11 @@ export class GameScene extends Phaser.Scene {
       depth: 0,
       fillAlpha: hasArt ? 0.9 : 0.97,
     });
+
+    if (this.textures.exists(GENERATED_DEPLOY_UI_KEY)) {
+      const deployPlate = this.add.image(CX, 635, GENERATED_DEPLOY_UI_KEY).setDisplaySize(376, 62).setAlpha(0.42);
+      this.titleGroup.add(deployPlate);
+    }
 
     const questBtn = makeButton(
       this,
@@ -281,6 +312,167 @@ export class GameScene extends Phaser.Scene {
     this.titleGroup.setData("bestPill", bestPill);
   }
 
+  /** Approved-mock home composition; actions remain wired to the existing scene methods. */
+  private buildApprovedTitleScreen(): void {
+    this.titleGroup = this.add.container(0, 0).setName("mock-home-view");
+
+    if (this.textures.exists(GENERATED_CAPITAL_BG_KEY)) {
+      this.titleGroup.add(
+        this.add.image(CX, 330, GENERATED_CAPITAL_BG_KEY).setDisplaySize(450, 360).setAlpha(0.72),
+      );
+    }
+    this.titleGroup.add(
+      this.add.image(CX, 400, APPROVED_HOME_HERO_KEY).setDisplaySize(450, 800).setName("approved-home-hero"),
+    );
+
+    const topBar = this.add.graphics();
+    topBar.fillStyle(0x090604, 0.82);
+    topBar.fillRect(0, 0, 450, 108);
+    topBar.lineStyle(2, 0xc89855, 0.88);
+    topBar.lineBetween(0, 107, 450, 107);
+
+    const title = this.add
+      .text(22, 28, tr(this.lang, "1  ホーム・拠点", "1  BASE"), {
+        ...TYPE.h2,
+        fontFamily: "serif",
+        fontSize: "31px",
+        color: THEME.textPrimary,
+      })
+      .setOrigin(0, 0.5);
+    const subtitle = this.add
+      .text(24, 68, tr(this.lang, "英雄とともに、天下への一歩を。", "Take the first step toward conquest."), {
+        ...TYPE.small,
+        fontSize: "20px",
+        color: THEME.textMuted,
+      })
+      .setOrigin(0, 0.5);
+    const coinPill = drawPill(this, 300, 27, 96, 30, "");
+    const bestPill = drawPill(this, 392, 67, 92, 30, "");
+
+    const statusPanel = this.add.graphics();
+    statusPanel.fillStyle(0x160d09, 0.9);
+    statusPanel.fillRoundedRect(8, 116, 434, 104, 12);
+    statusPanel.lineStyle(2, 0xd5a555, 0.9);
+    statusPanel.strokeRoundedRect(8, 116, 434, 104, 12);
+    statusPanel.lineStyle(1, 0xffdda0, 0.55);
+    statusPanel.lineBetween(104, 126, 104, 210);
+    statusPanel.fillStyle(0x8f1d16, 0.92);
+    statusPanel.fillRoundedRect(116, 128, 310, 34, 7);
+    statusPanel.lineStyle(1, 0xf2c46e, 0.9);
+    statusPanel.strokeRoundedRect(116, 128, 310, 34, 7);
+
+    const lordAvatar = this.add
+      .image(56, 168, APPROVED_LORD_AVATAR_KEY)
+      .setDisplaySize(80, 80)
+      .setName("approved-lord-avatar");
+    const lordTitle = this.add
+      .text(126, 145, tr(this.lang, "\u4e3b\u516c\u306e\u672c\u9663", "LORD'S COMMAND"), {
+        ...TYPE.h2,
+        fontFamily: "serif",
+        fontSize: "30px",
+        color: "#fff1c8",
+      })
+      .setOrigin(0, 0.5);
+    const homeStatusText = this.add
+      .text(126, 187, "", {
+        ...TYPE.small,
+        fontSize: "20px",
+        color: "#f7d99b",
+      })
+      .setOrigin(0, 0.5);
+    const statusOrnaments = this.add
+      .text(420, 187, "◆\n◆", {
+        fontFamily: "serif",
+        fontSize: "13px",
+        color: "#d6a24e",
+        align: "center",
+        lineSpacing: 6,
+      })
+      .setOrigin(0.5);
+
+    const tagline = this.add
+      .text(CX + 14, 340, tr(this.lang, "乱世を駆け、\n英雄を集めよ", "Ride through chaos.\nGather your heroes."), {
+        fontFamily: "serif",
+        fontSize: "31px",
+        fontStyle: "800",
+        color: "#fff2cf",
+        stroke: "#170c07",
+        strokeThickness: 6,
+        align: "center",
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5);
+
+    const openExpedition = () => {
+      this.playSound(sfx.tap);
+      this.scene.start("ExpeditionScene");
+    };
+    const questBtn = makeButton(this, CX, 680, 190, 110, tr(this.lang, "出陣", "DEPLOY"), openExpedition, {
+      fontSize: "24px",
+      fillColor: THEME.accent,
+      borderColor: 0xffd28c,
+      radius: 50,
+    });
+
+    const gachaBtn = makeButton(this, 43, 260, 72, 62, tr(this.lang, "武将", "General Gacha"), () => {
+      this.playSound(sfx.tap);
+      this.showGacha();
+    }, { fontSize: "10px" });
+    const breedBtn = makeButton(this, 43, 338, 72, 62, tr(this.lang, "強化", "Equipment Fusion"), () => {
+      this.playSound(sfx.tap);
+      this.showBreeding();
+    }, { fontSize: "10px" });
+    const rosterBtn = makeButton(this, 43, 416, 72, 62, tr(this.lang, "編成", "Generals"), () => {
+      this.playSound(sfx.tap);
+      this.showRoster();
+    }, { fontSize: "10px" });
+
+    const navPanel = drawPanel(this, CX, 778, 450, 46, { radius: 0, fillAlpha: 0.95, shadow: false });
+    const navButtons = [
+      makeButton(this, 45, 778, 82, 38, tr(this.lang, "ホーム", "Home"), () => this.showTitle(), { fontSize: "10px" }).container,
+      makeButton(this, 135, 778, 82, 38, tr(this.lang, "天下地図", "Campaign"), openExpedition, { fontSize: "10px" }).container,
+      makeButton(this, 225, 778, 82, 38, tr(this.lang, "武将", "Generals"), () => this.showRoster(), { fontSize: "10px" }).container,
+      makeButton(this, 315, 778, 82, 38, tr(this.lang, "ガチャ", "Gacha"), () => this.showGacha(), { fontSize: "10px" }).container,
+      makeButton(this, 405, 778, 82, 38, tr(this.lang, "メニュー", "Menu"), () => this.showBreeding(), { fontSize: "10px" }).container,
+    ];
+
+    this.soundIcon = drawSpeakerIcon(this, 428, 27, this.soundOn, 16);
+    const soundHit = this.add.rectangle(428, 27, 36, 36, 0x000000, 0).setInteractive({ useHandCursor: true });
+    soundHit.on("pointerdown", () => {
+      this.soundOn = !this.soundOn;
+      localStorage.setItem(SOUND_PREF_KEY, this.soundOn ? "on" : "off");
+      this.soundIcon.destroy();
+      this.soundIcon = drawSpeakerIcon(this, 428, 27, this.soundOn, 16);
+      this.titleGroup.add(this.soundIcon);
+      this.playSound(sfx.tap);
+    });
+
+    this.titleGroup.add([
+      topBar,
+      title,
+      subtitle,
+      coinPill.container,
+      bestPill.container,
+      statusPanel,
+      lordAvatar,
+      lordTitle,
+      homeStatusText,
+      statusOrnaments,
+      tagline,
+      gachaBtn.container,
+      breedBtn.container,
+      rosterBtn.container,
+      questBtn.container,
+      navPanel,
+      ...navButtons,
+      this.soundIcon,
+      soundHit,
+    ]);
+    this.titleGroup.setData("coinPill", coinPill);
+    this.titleGroup.setData("bestPill", bestPill);
+    this.titleGroup.setData("homeStatusText", homeStatusText);
+  }
+
   private playSound(fn: () => void): void {
     if (this.soundOn) fn();
   }
@@ -314,22 +506,34 @@ export class GameScene extends Phaser.Scene {
     this.phase = "title";
     // タイトル画面はイラストを主役にするため、他画面より薄めに暗幕をかける
     this.setBackgroundDim(this.textures.exists(BG_KEY) ? 0.22 : 0.55);
+    this.hideAllViews();
     this.titleGroup.setVisible(true);
-    this.questGroup.setVisible(false);
-    this.gachaGroup.setVisible(false);
-    this.breedingGroup.setVisible(false);
-    this.rosterGroup.setVisible(false);
     const coinPill = this.titleGroup.getData("coinPill") as {
       setText: (t: string) => void;
     };
     const bestPill = this.titleGroup.getData("bestPill") as {
       setText: (t: string) => void;
     };
+    const homeStatusText = this.titleGroup.getData("homeStatusText") as Phaser.GameObjects.Text | undefined;
+    const generalCount = Object.values(loadOwnedGenerals()).reduce((sum, count) => sum + count, 0);
+    homeStatusText?.setText(
+      `${tr(this.lang, "\u6b66\u5c06", "Generals")} ${generalCount}   ` +
+        `${tr(this.lang, "\u9060\u5f81\u8a18\u9332", "Best march")} ${loadBestDistance()}`,
+    );
     coinPill.setText(`${tr(this.lang, "銭", "Coins")} ${loadCurrency()}`);
     bestPill.setText(`${tr(this.lang, "最高", "Best")} ${loadBestDistance()}`);
   }
 
   // ---------- クエスト（タップ進撃） ----------
+
+  /** Keep exactly one full-screen view active when navigation changes directly. */
+  private hideAllViews(): void {
+    this.titleGroup.setVisible(false);
+    this.questGroup.setVisible(false);
+    this.gachaGroup.setVisible(false);
+    this.breedingGroup.setVisible(false);
+    this.rosterGroup.setVisible(false);
+  }
 
   private buildQuestScreen(): void {
     this.questGroup = this.add.container(0, 0);
@@ -388,6 +592,8 @@ export class GameScene extends Phaser.Scene {
       },
     );
 
+    tapBtn.container.setName("tapAdvanceButton");
+
     const backBtn = makeButton(
       this,
       CX,
@@ -416,7 +622,7 @@ export class GameScene extends Phaser.Scene {
   private showQuest(): void {
     this.phase = "quest";
     this.setBackgroundDim(0.2);
-    this.titleGroup.setVisible(false);
+    this.hideAllViews();
     this.questGroup.setVisible(true);
     this.distance = 0;
     this.refreshQuestVisual();
@@ -434,6 +640,26 @@ export class GameScene extends Phaser.Scene {
   private onTapAdvance(): void {
     if (this.phase !== "quest") return;
     this.distance += 1;
+    const tapButton = this.questGroup.getByName("tapAdvanceButton") as Phaser.GameObjects.Container | null;
+    if (tapButton) {
+      this.tweens.killTweensOf(tapButton);
+      tapButton.setScale(0.92);
+      this.tweens.add({
+        targets: tapButton,
+        scale: 1,
+        duration: 130,
+        ease: "Back.easeOut",
+      });
+    }
+    if (this.distance % 10 === 0) {
+      this.cameras.main.flash(90, 255, 205, 110);
+      this.spawnFloatingText(
+        CX,
+        365,
+        tr(this.lang, "突破！", "MILESTONE!"),
+        "#ffd27a",
+      );
+    }
     const troopLevel = 1 + Math.floor(this.distance / 25);
     const event: QuestEvent = resolveQuestTap(this.distance, troopLevel);
     if (event.reward > 0) addCurrency(event.reward);
@@ -624,7 +850,7 @@ export class GameScene extends Phaser.Scene {
   private showGacha(): void {
     this.phase = "gacha";
     this.setBackgroundDim(0.6);
-    this.titleGroup.setVisible(false);
+    this.hideAllViews();
     this.gachaGroup.setVisible(true);
     const resultText = this.gachaGroup.getByName(
       "gachaResult",
@@ -835,7 +1061,7 @@ export class GameScene extends Phaser.Scene {
   private showBreeding(): void {
     this.phase = "breeding";
     this.setBackgroundDim(0.6);
-    this.titleGroup.setVisible(false);
+    this.hideAllViews();
     this.breedingGroup.setVisible(true);
     const resultText = this.breedingGroup.getByName(
       "breedResult",
@@ -905,18 +1131,19 @@ export class GameScene extends Phaser.Scene {
 
   private buildRosterScreen(): void {
     this.rosterGroup = this.add.container(0, 0);
-    const panel = drawPanel(this, CX, 400, 400, 700, {
+    const panel = drawPanel(this, CX, 400, 400, 730, {
       depth: 0,
       fillAlpha: this.textures.exists(BG_KEY) ? 0.85 : 0.95,
     });
 
     const heading = this.add
-      .text(CX, 90, tr(this.lang, "武将一覧・装備", "Generals / Equipment"), { ...TYPE.h1, color: THEME.textPrimary })
-      .setOrigin(0.5);
+      .text(CX, 86, tr(this.lang, "武将一覧・装備", "Generals / Equipment"), { ...TYPE.h1, color: THEME.textPrimary })
+      .setOrigin(0.5)
+      .setName("rosterHeading");
     const hint = this.add
       .text(
         CX,
-        125,
+        139,
         tr(this.lang, "タップで装備を切り替え\n（所持装備からなし→Common→Rare→Epicの順）", "Tap a general to cycle gear\nNone → Common → Rare → Epic"),
         {
           ...TYPE.small,
@@ -925,24 +1152,26 @@ export class GameScene extends Phaser.Scene {
           wordWrap: { width: 340, useAdvancedWrap: true },
         },
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setName("rosterHint");
     const inventoryText = this.add
-      .text(CX, 160, "", { ...TYPE.small, color: THEME.textMuted })
+      .text(CX, 190, "", { ...TYPE.small, color: THEME.textMuted })
       .setOrigin(0.5)
       .setName("rosterInventory");
 
     const backBtn = makeButton(
       this,
       CX,
-      690,
+      733,
       260,
-      48,
+      62,
       tr(this.lang, "タイトルへ戻る", "Back to Title"),
       () => this.showTitle(),
       {
         fontSize: "14px",
       },
     );
+    backBtn.container.setName("rosterBackButton");
 
     this.rosterGroup.add([
       panel,
@@ -957,7 +1186,7 @@ export class GameScene extends Phaser.Scene {
   private showRoster(): void {
     this.phase = "roster";
     this.setBackgroundDim(0.6);
-    this.titleGroup.setVisible(false);
+    this.hideAllViews();
     this.rosterGroup.setVisible(true);
     this.refreshRoster();
   }
@@ -976,9 +1205,9 @@ export class GameScene extends Phaser.Scene {
 
     const owned = loadOwnedGenerals();
     const equipped = loadEquippedMap();
-    const rowH = 52;
-    const rowGap = 6;
-    const startY = 195;
+    const rowH = 62;
+    const rowGap = 0;
+    const startY = 235;
 
     GENERAL_POOL.forEach((general, i) => {
       const y = startY + i * (rowH + rowGap);
@@ -1030,7 +1259,8 @@ export class GameScene extends Phaser.Scene {
       rowChildren.push(nameText, statusText);
       const container = this.add
         .container(CX, y, rowChildren)
-        .setSize(360, rowH);
+        .setSize(360, rowH)
+        .setName(`rosterRow:${general.id}`);
       if (has) {
         container.setInteractive({ useHandCursor: true });
         container.on("pointerdown", () => this.onCycleEquip(general));
