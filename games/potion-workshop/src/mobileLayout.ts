@@ -8,6 +8,7 @@ import {
   buyGenerator,
   buyOfflineExtension,
   click,
+  clickUpgradeCost,
   essenceMultiplier,
   essenceOnPrestige,
   formatNumber,
@@ -17,7 +18,9 @@ import {
   productionPerSec,
   type GameState,
 } from "./logic/economy";
+import { requirementLabel } from "./logic/requirementLabel";
 import { save } from "./logic/save";
+import { nextObjective } from "./logic/nextObjective";
 import { generatorName, t, townName, type Lang } from "./logic/i18n";
 import { townForState } from "./logic/towns";
 import { IdleScene } from "./scenes/IdleScene";
@@ -42,6 +45,8 @@ type MobileUi = {
   productionTexts: Phaser.GameObjects.Text[];
   prestigeBar: Phaser.GameObjects.Graphics;
   blackboardText?: Phaser.GameObjects.Text;
+  goalText?: Phaser.GameObjects.Text;
+  goalBar?: Phaser.GameObjects.Graphics;
   hero?: Phaser.GameObjects.Image;
   cauldron?: Phaser.GameObjects.Image;
   brewX: number;
@@ -430,7 +435,7 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
       .setName("workshop-orders-label");
     [0, 1].forEach((index) => {
       const x = index === 0 ? 120 : 330;
-      const orderChrome = addButtonChrome(scene, root, x, 598, 190, 74, index === 0 ? 0x356f59 : 0x416887)
+      const orderChrome = addButtonChrome(scene, root, x, 598, 190, 74, 0x39362e)
         .setName(`workshop-order-chrome-${index}`);
       const labelNode = text(scene, root, x, 598, "", 22, "#ffffff", "900")
         .setName(`workshop-order-${index}`);
@@ -440,6 +445,12 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
         updateState(scene, fulfillContract(scene.state, index));
       }, orderChrome).setName(`workshop-order-hit-${index}`);
     });
+
+    const goalText = text(scene, root, 225, 588, "", 21, "#fff3d0", "800")
+      .setName("workshop-next-goal").setVisible(false);
+    const goalBar = scene.add.graphics().setName("workshop-goal-progress");
+    root.add(goalBar);
+    root.setData("goalText", goalText).setData("goalBar", goalBar);
 
     // The recommendation duplicated the upgrade/equipment tabs and forced
     // three competing action rows into short portrait. Keep its live value for
@@ -493,7 +504,7 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
       },
     ];
     navItems.forEach((item, index) => {
-      const navChrome = addButtonChrome(scene, root, item.x, 706, 100, 72, index === 0 ? 0x126276 : 0x453126)
+      const navChrome = addButtonChrome(scene, root, item.x, 706, 100, 72, 0x453126)
         .setName(`workshop-nav-chrome-${index}`);
       addNavIcon(scene, root, item.x, 691, item.kind);
       text(scene, root, item.x, 720, lang === "ja" ? item.ja : item.en, 22, "#fff3d0", "900")
@@ -505,12 +516,12 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
     prestigeText = text(scene, root, 389, 780, "", 1, "#ead5ff", "900").setVisible(false);
 
   } else {
-    panel(scene, root, 588, 170, 388, 190, 0x423124, 0xd4b36e, 0.93, 16);
+    panel(scene, root, 588, 170, 388, 190, 0x302923, 0x75614b, 0.94, 16);
     text(scene, root, 420, 95, lang === "ja" ? "本日の依頼" : "TODAY'S ORDERS", 17, "#f6dcaa", "900").setOrigin(0, 0.5);
     [0, 1].forEach((index) => {
       const y = 132 + index * 68;
-      addButtonChrome(scene, root, 588, y, 340, 56, index === 0 ? 0x3e765d : 0x4c6e8c);
-      const node = text(scene, root, 588, y, "", 19, "#ffffff", "900")
+      addButtonChrome(scene, root, 588, y, 340, 56, 0x39362e);
+      const node = text(scene, root, 588, y, "", 18, "#f0eadc", "700")
         .setName(`workshop-order-${index}`);
       orderTexts.push(node);
       hitButton(scene, root, 588, y, 340, 56, () => {
@@ -519,10 +530,10 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
       });
     });
 
-    panel(scene, root, 588, 300, 388, 70, 0x3c2d25, 0xd4b36e, 0.93, 14);
-    recommendationText = text(scene, root, 535, 300, "", 18, "#fff2d6", "900")
+    panel(scene, root, 588, 300, 388, 70, 0x302923, 0x75614b, 0.94, 14);
+    recommendationText = text(scene, root, 535, 300, "", 18, "#e3d8c3", "600")
       .setName("workshop-landscape-recommendation");
-    addButtonChrome(scene, root, 720, 300, 90, 44, 0x2e8f65);
+    addButtonChrome(scene, root, 720, 300, 90, 44, 0x453126);
     text(scene, root, 720, 300, lang === "ja" ? "強化" : "UPGRADE", 19, "#ffffff", "900");
     hitButton(scene, root, 720, 300, 90, 50, () => {
       if (!scene.state) return;
@@ -530,7 +541,7 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
       updateState(scene, buyGenerator(scene.state, rec.id));
     });
 
-    panel(scene, root, 588, 380, 388, 60, 0x2f2927, 0x9b7d57, 0.91, 13);
+    panel(scene, root, 588, 380, 388, 60, 0x292725, 0x62584c, 0.94, 13);
     clickUpgradeText = text(scene, root, 474, 380, "", 17, "#f9e8c9", "900")
       .setName("workshop-landscape-management");
     offlineText = text(scene, root, 590, 380, "", 17, "#d7ecff", "900");
@@ -563,6 +574,8 @@ function build(scene: Runtime, orientation: "portrait" | "landscape"): MobileUi 
     productionTexts,
     prestigeBar,
     blackboardText: root.getData("blackboardText") as Phaser.GameObjects.Text | undefined,
+    goalText: root.getData("goalText") as Phaser.GameObjects.Text | undefined,
+    goalBar: root.getData("goalBar") as Phaser.GameObjects.Graphics | undefined,
     hero,
     cauldron,
     brewX,
@@ -600,21 +613,67 @@ function refresh(scene: Runtime): void {
     const done = state.completedContracts.includes(index);
     const cost = contractCost(state, index);
     const orderName = lang === "ja"
-      ? (index === 0 ? "常備薬" : "商隊納品")
-      : (index === 0 ? "Village supplies" : "Caravan shipment");
+      ? (index === 0 ? "常備薬" : "商隊")
+      : (index === 0 ? "Village" : "Caravan");
+    const ready = !done && state.potions >= cost;
     node.setText(done
       ? `${orderName}\n${lang === "ja" ? "納品済み" : "Delivered"} ✓`
-      : lang === "ja"
-        ? `${orderName}  ${formatNumber(cost)}\n納品  評判+${contractReward(state, index)}`
-        : `${orderName}  ${formatNumber(cost)}\nDELIVER  +${contractReward(state, index)} REP`);
+      : `${orderName} +${contractReward(state, index)}${lang === "ja" ? "評判" : "REP"}\n${requirementLabel(state.potions, cost, lang, "deliver")}`);
+    node.setFontSize(ui.orientation === "portrait" ? (lang === "en" ? 20 : 22) : 18);
+    node.setColor(ready ? "#ffe19a" : "#f0eadc");
     node.setAlpha(done ? 0.55 : 1);
+    node.setData("ready", ready);
   });
 
-  ui.recommendationText.setText(`${lang === "ja" ? "おすすめ" : "Recommended"}  ${generatorName(lang, rec.id)} Lv.${rec.count}\n${lang === "ja" ? "次" : "Next"} ${formatNumber(rec.cost)}`);
+  // Reuse completed orders' space so the next step is more prominent.
+  if (ui.goalText && ui.goalBar) {
+    const delivered = [0, 1].every(index => state.completedContracts.includes(index));
+    const heading = ui.root.getByName("workshop-orders-label") as Phaser.GameObjects.Text;
+    heading.setText(delivered
+      ? (lang === "ja" ? "次の目標  ·  依頼 2/2 完了" : "NEXT GOAL  ·  ORDERS 2/2 DONE")
+      : (lang === "ja" ? "本日の依頼" : "TODAY'S ORDERS"));
+    ui.orderTexts.forEach((node, index) => {
+      node.setVisible(!delivered);
+      (ui.root.getByName(`workshop-order-chrome-${index}`) as Phaser.GameObjects.Graphics).setVisible(!delivered);
+      const hit = ui.root.getByName(`workshop-order-hit-${index}`) as Phaser.GameObjects.Zone;
+      hit.setVisible(!delivered);
+      if (hit.input) hit.input.enabled = !delivered;
+    });
+    ui.goalText.setVisible(delivered);
+    ui.goalBar.clear();
+    if (delivered) {
+      const objective = nextObjective(state);
+      const progress = `${formatNumber(objective.current)} / ${formatNumber(objective.target)}`;
+      const percent = Math.floor(objective.ratio * 100);
+      ui.goalText.setText(objective.kind === "ascend"
+        ? (lang === "ja" ? `「転生」から新しい街へ
+エッセンス +${formatNumber(objective.essenceGain ?? 0)}` : `Tap ASCEND for a new town
++${formatNumber(objective.essenceGain ?? 0)} essence ready`)
+        : objective.kind === "demand_generator"
+          ? (lang === "ja" ? `${generatorName(lang, objective.generatorId!)}の購入資金
+${objective.ratio >= 1 ? "購入資金OK" : "調合で貯めよう"}  ${progress}` : `Save for ${generatorName(lang, objective.generatorId!)}
+${objective.ratio >= 1 ? "Funds ready" : "Brew to save"}  ${progress}`)
+          : (lang === "ja" ? `調合を続けて転生を目指そう
+累計 ${progress}  ·  ${percent}%` : `Keep brewing to unlock ASCEND
+Total ${progress}  ·  ${percent}%`));
+      ui.goalBar.fillStyle(0x231c17, 1).fillRoundedRect(38, 628, 374, 6, 3);
+      ui.goalBar.fillStyle(0xe0bd73, 1).fillRoundedRect(38, 628, 374 * objective.ratio, 6, 3);
+    }
+  }
+
+  ui.recommendationText.setText(`${generatorName(lang, rec.id)} Lv.${rec.count}\n${requirementLabel(state.potions, rec.cost, lang, "buy")}`);
   if (ui.blackboardText) {
     const nextOrder = [0, 1].find(index => !state.completedContracts.includes(index));
     if (nextOrder === undefined) {
-      ui.blackboardText.setText(lang === "ja" ? "本日の依頼\nすべて納品済み ✓" : "TODAY'S ORDERS\nALL DELIVERED ✓");
+      // Keep the next action visible after the two orders instead of a dead-end completion label.
+      const objective = nextObjective(state);
+      const gain = formatNumber(objective.essenceGain ?? 0);
+      const progress = Math.floor(objective.ratio * 100);
+      ui.blackboardText.setText(objective.kind === "ascend"
+        ? (lang === "ja" ? `転生できる\n新しい街へ\n+${gain} ✨` : `ASCEND\nNEW TOWN\n+${gain} ✨`)
+        : objective.kind === "demand_generator"
+          ? (lang === "ja" ? `次の目標\n需要設備\n増設 ${progress}%` : `NEXT GOAL\nTOWN GEAR\n${progress}%`)
+          : (lang === "ja" ? `次の目標\n転生へ調合\n${progress}%` : `NEXT GOAL\nBREW MORE\n${progress}%`));
     } else {
       const cost = contractCost(state, nextOrder);
       ui.blackboardText.setText(
@@ -624,12 +683,20 @@ function refresh(scene: Runtime): void {
       );
     }
   }
-  const clickCost = (() => {
-    const next = buyClickUpgrades({ ...state, potions: Number.MAX_SAFE_INTEGER }, 1);
-    if (!next) return 0;
-    return Math.max(0, state.potions - (buyClickUpgrades(state, 1)?.potions ?? state.potions));
-  })();
-  ui.clickUpgradeText.setText(`${lang === "ja" ? "調合強化" : "TAP POWER"}\nLv.${state.clickPower}${clickCost > 0 ? ` ${formatNumber(clickCost)}` : ""}`);
+  const clickCost = clickUpgradeCost(state);
+  const clickReady = state.potions >= clickCost;
+  ui.clickUpgradeText.setText(`${lang === "ja" ? "調合強化" : "TAP POWER"}\n${requirementLabel(state.potions, clickCost, lang, "buy")}`)
+    .setColor(clickReady ? "#ffe19a" : "#f9e8c9").setFontSize(17);
+  ui.recommendationText.setColor(state.potions >= rec.cost ? "#ffe19a" : "#e3d8c3");
+  if (ui.orientation === "portrait") {
+    for (const [index, cost] of [[1, clickCost], [2, rec.cost]] as const) {
+      const label = ui.root.getByName(`workshop-nav-label-${index}`) as Phaser.GameObjects.Text;
+      const ready = state.potions >= cost;
+      label.setText(`${lang === "ja" ? (index === 1 ? "強化" : "設備") : (index === 1 ? "UPGRADE" : "EQUIP")}\n${requirementLabel(state.potions, cost, lang, "buy")}`)
+        .setFontSize(lang === "ja" ? 16 : 14).setY(719)
+        .setColor(ready ? "#ffe19a" : "#fff3d0").setData("ready", ready);
+    }
+  }
   const offlineCost = offlineExtensionCost(state);
   ui.offlineText.setText(`${lang === "ja" ? "放置" : "Offline"} ${Math.round(offlineCapSec(state) / 3600)}h\n${offlineCost === null ? "MAX" : `${offlineCost} ${lang === "ja" ? "エッセンス" : "Essence"}`}`);
   const essenceGain = essenceOnPrestige(state);

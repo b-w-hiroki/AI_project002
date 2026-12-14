@@ -17,6 +17,7 @@ import {
   generateRound,
   hexForColorId,
   nameForColorId,
+  openingRound,
   pointsForStreak,
   summarizeSession,
   timeLimitMsForLevel,
@@ -112,6 +113,8 @@ export class GameScene extends Phaser.Scene {
   private turboHudBadge: Phaser.GameObjects.Image | null = null;
   private targetBoxes: TargetBoxView[] = [];
   private modeButtons: ModeButtonView[] = [];
+  /** 1問目だけ正解の枠を脈動させて誘導する。回答が確定したら必ず解除する */
+  private openingGuideBox: TargetBoxView | null = null;
 
   private titleGroup!: Phaser.GameObjects.Container;
   private resultGroup!: Phaser.GameObjects.Container;
@@ -692,7 +695,7 @@ export class GameScene extends Phaser.Scene {
       this.endSession();
       return;
     }
-    const round = this.sessionMode === "practice"
+    const generated = this.sessionMode === "practice"
       ? (() => {
           const base = generateRound();
           return {
@@ -702,6 +705,10 @@ export class GameScene extends Phaser.Scene {
           };
         })()
       : challengeRound(CHALLENGE_MS - this.sessionRemaining);
+    // セッションの1問目だけ、意味とインク色が一致する問題にして
+    // 最初の一手で必ず「そろった」瞬間が起きるようにする（openingRound 参照）
+    const isOpening = this.roundIndex === 0;
+    const round = isOpening ? openingRound(generated) : generated;
     this.switched =
       this.previousMode !== null && this.previousMode !== round.judgeMode;
     this.previousMode = round.judgeMode;
@@ -735,8 +742,36 @@ export class GameScene extends Phaser.Scene {
       .setAlpha(1);
     this.clearHoverHighlight();
     this.updateTimerVisual();
+    if (isOpening) this.startOpeningGuide(round.correctColorId);
+    else this.clearOpeningGuide();
 
     this.roundStartedAt = performance.now();
+  }
+
+  /** 1問目だけ、正解の枠をハイライト＋脈動させて「まずここ」を遊びの中で伝える */
+  private startOpeningGuide(colorId: string): void {
+    this.clearOpeningGuide();
+    const box = this.targetBoxes.find((b) => b.colorId === colorId);
+    if (!box) return;
+    this.openingGuideBox = box;
+    this.drawTargetBox(box.bg, hexForColorId(box.colorId), true);
+    this.tweens.add({
+      targets: box.container,
+      scale: 1.05,
+      duration: 480,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut",
+    });
+  }
+
+  private clearOpeningGuide(): void {
+    const box = this.openingGuideBox;
+    if (!box) return;
+    this.openingGuideBox = null;
+    this.tweens.killTweensOf(box.container);
+    box.container.setScale(1);
+    this.drawTargetBox(box.bg, hexForColorId(box.colorId), false);
   }
 
   private updateTimerVisual(): void {
@@ -767,6 +802,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.accepting || !this.currentRound) return;
     if (colorId !== null) this.nextTapAllowedAt = now + RAPID_TAP_GUARD_MS;
     this.accepting = false;
+    this.clearOpeningGuide();
     const reactionMs = now - this.roundStartedAt;
     const timedOut = colorId === null;
     const correct = !timedOut && colorId === this.currentRound.correctColorId;
@@ -986,6 +1022,7 @@ export class GameScene extends Phaser.Scene {
   private endSession(): void {
     if (this.phase !== "playing") return;
     this.accepting = false;
+    this.clearOpeningGuide();
     this.pendingRound?.remove(false);
     this.pendingRound = undefined;
     this.phase = "result";

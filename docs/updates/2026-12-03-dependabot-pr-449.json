@@ -1,0 +1,21 @@
+{
+  "summary": "side-scroller の開発依存更新（PR #449）",
+  "areas": {
+    "side-scroller": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "差分は開発依存とロックファイルのみで、ゲームルール、操作、画面、保存形式の仕様変更は含まない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "テスト・型定義・lint・ビルド用ツールを更新。既存の起動手順、ビルド構成、ゲームの責務分担・保存契約は変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "元の依存更新コミット 96d63efcd44bec76d37f2666dc29d0c8781fce66 で WebKit Smoke 成功: https://github.com/b-w-hiroki/AI_project002/actions/runs/46276286976 / Browser E2E 成功: https://github.com/b-w-hiroki/AI_project002/actions/runs/46276286859。記録追加後は新しいコミットの CI を確認する。"
+  ],
+  "limitations": [
+    "実機、外部配信先、ビルド生成物の完全一致は未検証。仕様変更を意図しない依存更新であり、あらゆる実行時影響がないとは断定しない。"
+  ]
+}

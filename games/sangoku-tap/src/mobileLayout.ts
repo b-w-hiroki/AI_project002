@@ -1,9 +1,9 @@
 import Phaser from "phaser";
+import { resultRewards } from "./logic/resultRewards";
 import { bindResponsiveScene, getResponsiveLayout, type ViewportLayout } from "../../shared/mobile";
 import { GENERAL_POOL } from "./logic/general";
 import {
   ROLES,
-  expeditionReward,
   newExpedition,
   returnExpedition,
   victoryChance,
@@ -325,9 +325,13 @@ function renderResult(scene: Runtime, root: Phaser.GameObjects.Container): void 
 
   panel(scene, root, 665, 225, 240, 310, 0x151313, 0xd3a657, 0.96, 15);
   label(scene, root, 665, 105, tr(scene.lang ?? "en", "戦果", "Results"), 11, "#dcb977", "900");
-  label(scene, root, 665, 151, `${expeditionReward(run)} ${tr(scene.lang ?? "en", "持帰り銭", "Coins Secured")}`, 30, "#f4cb7f", "900");
-  label(scene, root, 665, 198, run.status === "clear" ? tr(scene.lang ?? "en", "Rare装備 +1", "Rare Gear +1") : run.status !== "defeat" && run.step >= 3 ? tr(scene.lang ?? "en", "Common装備 +1", "Common Gear +1") : tr(scene.lang ?? "en", "装備報酬なし", "No Gear Reward"), 12, "#f1dfc0", "800");
-  label(scene, root, 665, 234, `${tr(scene.lang ?? "en", "功績", "Merit")} +${scene.earnedMerit ?? 0}`, 16, "#9cdbc3", "900");
+  const rewards = resultRewards(run, scene.earnedMerit ?? 0, scene.lang ?? "en");
+  rewards.forEach((reward, index) => {
+    const text = label(scene, root, 665, ([151, 198, 234][index] ?? 234), reward.text,
+      reward.earned ? (index === 0 ? 26 : 22) : 17,
+      reward.earned ? (reward.kind === "merit" ? "#9cdbc3" : "#f4cb7f") : "#b7afa1", "900");
+    text.setName(`result-reward-${reward.kind}`);
+  });
   button(scene, root, 665, 298, 205, 54, tr(scene.lang ?? "en", "戦略地図へ", "Strategy Map"), () => {
     const next = REGIONS.find((r) => isUnlocked(scene.campaign!, r.id) && !scene.campaign!.cleared.includes(r.id));
     scene.view = "camp";
@@ -424,17 +428,19 @@ function renderLandscapeHome(scene: Runtime, root: Phaser.GameObjects.Container)
     tr(scene.lang ?? "en", "本陣から編成し、戦略地図へ進軍する", "Form your army at base, then advance on the strategy map"),
   );
 
-  panel(scene, root, 236, 258, 430, 344, 0x21140f, 0xc89855, 0.72, 18);
+  panel(scene, root, 236, 258, 430, 344, 0x21140f, 0xc89855, 0.95, 18);
   if (scene.textures.exists("st-generated-capital-bg")) {
-    root.add(scene.add.image(236, 258, "st-generated-capital-bg").setDisplaySize(412, 326).setAlpha(0.72));
+    root.add(scene.add.image(236, 258, "st-generated-capital-bg").setDisplaySize(412, 326).setAlpha(0.55));
   }
   if (scene.textures.exists("st-generated-hero")) {
-    root.add(scene.add.image(218, 275, "st-generated-hero").setDisplaySize(190, 350));
+    // Treat the existing backed artwork as a framed portrait, never a floating cutout.
+    panel(scene, root, 178, 258, 182, 326, 0xe1cba8, 0xc89855, 1, 8);
+    root.add(scene.add.image(178, 268, "st-generated-hero").setDisplaySize(168, 310).setBlendMode(Phaser.BlendModes.MULTIPLY).setName("landscape-home-hero"));
   } else if (scene.textures.exists("st-general-hakuen")) {
     root.add(scene.add.image(218, 275, "st-general-hakuen").setDisplaySize(190, 300));
   }
   label(scene, root, 350, 142, tr(scene.lang ?? "en", "主公の本陣", "LORD'S BASE"), 28, "#fff1c8", "900").setStroke("#5d1d15", 5);
-  label(scene, root, 350, 181, tr(scene.lang ?? "en", "武将を率いて天下統一へ", "Lead your generals toward unification"), 17, "#f6d69d", "800");
+  label(scene, root, 350, 181, tr(scene.lang ?? "en", "武将と天下統一へ", "Lead your generals"), 17, "#f6d69d", "800");
 
   panel(scene, root, 628, 244, 300, 330, 0x15100f, 0xd3a657, 0.96, 18);
   label(scene, root, 628, 103, tr(scene.lang ?? "en", "出撃準備", "READY TO DEPLOY"), 27, "#fff0d1", "900");

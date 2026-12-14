@@ -49,6 +49,7 @@ type ArcadeUi = {
   nextLabel: Phaser.GameObjects.Text;
   nextText: Phaser.GameObjects.Text;
   cards: CardView[];
+  guide: Phaser.GameObjects.Graphics;
   mascot?: Phaser.GameObjects.Image;
 };
 
@@ -236,6 +237,10 @@ function build(scene: Runtime): ArcadeUi {
     cards.push({ colorId: color.id, bg, label, hit });
   });
 
+  // 1問目の誘導リング専用レイヤー（カードより後に追加して上に描く）。refresh で毎フレーム描き直す
+  const guide = scene.add.graphics();
+  root.add(guide);
+
   let mascot: Phaser.GameObjects.Image | undefined;
   if (scene.textures.exists("cm-mascot")) {
     mascot = scene.add.image(51, 744, "cm-mascot").setDisplaySize(88, 88);
@@ -249,7 +254,7 @@ function build(scene: Runtime): ArcadeUi {
   const nextText = text(scene, root, 278, 764, "", 11, "#ffffff", "900")
     .setName("portrait-session-guidance");
 
-  const ui = { root, timerRing, timerText, scoreText: approvedScoreText, progressText, ruleText: approvedRuleText, promptText: approvedPromptText, chainText, nextLabel, nextText, cards, mascot };
+  const ui = { root, timerRing, timerText, scoreText: approvedScoreText, progressText, ruleText: approvedRuleText, promptText: approvedPromptText, chainText, nextLabel, nextText, cards, guide, mascot };
   uiByScene.set(scene, ui);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => uiByScene.delete(scene));
   return ui;
@@ -298,6 +303,24 @@ function refresh(scene: Runtime): void {
     ui.nextText.setText(until <= 2000 ? tr(scene.lang ?? "en", "ルール切替まもなく！", "RULE SHIFT SOON!") : `${tr(scene.lang ?? "en", "次のルールまで", "NEXT RULE IN")} ${Math.ceil(until / 1000)}${tr(scene.lang ?? "en", "秒", "s")} · BEST ${loadBestScore()}`);
   }
   ui.cards.forEach((card) => card.label.setText(nameForColorId(card.colorId, mode)));
+
+  // オープニング誘導：セッション1問目（回答受付中）だけ、正解カードの周りに
+  // 脈動するリングを描く。意味とインク色が一致する問題（openingRound）と対で、
+  // 最初の数秒に「タップ→そろった」が必ず起きるようにするための表示側の受け皿。
+  ui.guide.clear();
+  if (scene.roundIndex === 1 && scene.accepting === true) {
+    const target = ui.cards.find((card) => card.colorId === round.correctColorId);
+    if (target) {
+      // カード固有の細い黄フチと見分けがつくよう、太いオレンジ枠を外側に広げながら脈動させる
+      const pulse = 0.5 + 0.5 * Math.sin(scene.time.now / 170);
+      const grow = 6 + 6 * pulse;
+      const x = target.hit.x;
+      const y = target.hit.y;
+      ui.guide.fillStyle(0xff7a3d, 0.14 + 0.1 * pulse).fillRoundedRect(x - 90 - grow, y - 44 - grow, 180 + grow * 2, 88 + grow * 2, 22);
+      ui.guide.lineStyle(8, 0xff7a3d, 0.55 + 0.45 * pulse).strokeRoundedRect(x - 90 - grow, y - 44 - grow, 180 + grow * 2, 88 + grow * 2, 22);
+      ui.guide.lineStyle(3, 0xffffff, 0.55 + 0.45 * pulse).strokeRoundedRect(x - 95 - grow, y - 49 - grow, 190 + grow * 2, 98 + grow * 2, 24);
+    }
+  }
 }
 
 export function installColorConceptArtPass(): void {

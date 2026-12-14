@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type Phaser from "phaser";
-import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewport";
+import { expectResponsiveCanvas, RESPONSIVE_VIEWPORTS } from "../../shared/mobile/e2eViewport";
 
 declare global { interface Window { __qaGame: Phaser.Game } }
 
@@ -45,7 +45,21 @@ test.afterEach(async ({ page }) => {
 });
 
 test("representative phone and tablet sizes preserve the canvas", async ({ page }) => {
-  await expectResponsiveCanvas(page);
+  // This is one continuous resize/rotation journey, not 18 independent tests.
+  // The helper alone permits 18 * 20 * 100ms of settling, exceeding Playwright's
+  // default 30s before browser work and scene rebuilds are counted. Keep every
+  // viewport and assertion; give the full journey a bounded per-size budget.
+  test.setTimeout(15_000 + RESPONSIVE_VIEWPORTS.length * 5_000);
+  const started = Date.now();
+  await expectResponsiveCanvas({
+    setViewportSize: async viewport => {
+      console.log(`[responsive-canvas] ${viewport.width}x${viewport.height} at ${Date.now() - started}ms`);
+      await page.setViewportSize(viewport);
+    },
+    locator: selector => page.locator(selector),
+    waitForTimeout: milliseconds => page.waitForTimeout(milliseconds),
+  });
+  console.log(`[responsive-canvas] all ${RESPONSIVE_VIEWPORTS.length} sizes passed in ${Date.now() - started}ms`);
 });
 
 test("short portrait separates workshop status from the next order", async ({ page }) => {
@@ -178,7 +192,7 @@ test("English locale covers responsive workshop and town choice", async ({ page 
   expect(responsiveLabels.labels).toContain("Potion Workshop");
   expect(responsiveLabels.labels).toContain("✦  BREW POTION  ✦");
   expect(responsiveLabels.labels).toContain("TODAY'S ORDERS");
-  expect(responsiveLabels.labels).toContain("UPGRADE");
+  expect(responsiveLabels.labels).toContain("UPGRADE\n50 more");
   expect(responsiveLabels.labels).not.toContain("Let's brew something\nwonderful today!");
 
   const modalLabels = await page.evaluate(() => {
@@ -667,4 +681,122 @@ test("responsive order rewards follow the current town multiplier", async ({ pag
     return values;
   })).toEqual(expect.arrayContaining([expect.stringMatching(/(?:REP|評判) \+2/)]));
   await page.locator("canvas").screenshot({ path: "e2e/screenshots/portrait-town-reward.png", animations: "disabled" });
+});
+
+test("portrait blackboard keeps a next action after orders are delivered", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waitForSceneObjects(page, ["workshop-blackboard-text"]);
+  const board = async () => page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("idle");
+    for (const node of scene.children.list) {
+      if (node.type !== "Container") continue;
+      const text = (node as Phaser.GameObjects.Container).getByName("workshop-blackboard-text") as Phaser.GameObjects.Text | null;
+      if (text) return text.text;
+    }
+    return "";
+  });
+  await page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("idle");
+    const state = Reflect.get(scene, "state") as Record<string, unknown>;
+    Reflect.set(scene, "state", { ...state, completedContracts: [0, 1], totalBrewed: 500_000, townIndex: 0, prestigeCount: 0 });
+  });
+  await expect.poll(board).toMatch(/転生へ調合|BREW MORE/);
+  await page.screenshot({ path: "e2e/screenshots/potion-next-progress-390x844.png", animations: "disabled" });
+  await page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("idle");
+    Reflect.get(scene, "state").totalBrewed = 1_000_000;
+  });
+  await expect.poll(board).toMatch(/転生できる|ASCEND/);
+  await page.screenshot({ path: "e2e/screenshots/potion-next-goal-390x844.png", animations: "disabled" });
+});
+
+test("completed orders reveal a readable goal and restore on a new town", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waitForSceneObjects(page, ["workshop-next-goal"]);
+  const setGoal = async (lang: string, townIndex: number, totalBrewed: number, completedContracts: number[]) => page.evaluate(
+    ({ lang, townIndex, totalBrewed, completedContracts }) => {
+      const scene = window.__qaGame.scene.getScene("idle");
+      Reflect.set(scene, "lang", lang);
+      const state = Reflect.get(scene, "state");
+      Object.assign(state, { townIndex, totalBrewed, completedContracts, potions: 0, prestigeCount: 0 });
+    }, { lang, townIndex, totalBrewed, completedContracts });
+  const read = async () => page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("idle");
+    const root = scene.children.list.find(node => node.type === "Container" &&
+      (node as Phaser.GameObjects.Container).getByName("workshop-next-goal")) as Phaser.GameObjects.Container;
+    const goal = root.getByName("workshop-next-goal") as Phaser.GameObjects.Text;
+    const heading = root.getByName("workshop-orders-label") as Phaser.GameObjects.Text;
+    const hit = root.getByName("workshop-order-hit-0") as Phaser.GameObjects.Zone;
+    const bounds = goal.getBounds();
+    return { text: goal.text, visible: goal.visible, heading: heading.text,
+      enabled: hit.input?.enabled, left: bounds.left, right: bounds.right,
+      top: bounds.top, bottom: bounds.bottom };
+  });
+  for (const lang of ["ja", "en"]) {
+    for (const townIndex of [0, 2, 5]) {
+      await setGoal(lang, townIndex, 500_000, [0, 1]);
+      await expect.poll(async () => (await read()).visible).toBe(true);
+      await expect.poll(async () => (await read()).text).toMatch(townIndex === 0 ? /50%/ : /購入資金|Save for/);
+      const value = await read();
+      expect(value.enabled).toBe(false);
+      expect(value.left).toBeGreaterThanOrEqual(25);
+      expect(value.right).toBeLessThanOrEqual(425);
+      expect(value.top).toBeGreaterThan(558);
+      expect(value.bottom).toBeLessThan(625);
+      await page.screenshot({ path: `e2e/screenshots/potion-goal-${lang}-town${townIndex}.png`, animations: "disabled" });
+    }
+  }
+  await setGoal("ja", 2, 500_000, [0, 1]);
+  await page.evaluate(() => {
+    Reflect.get(window.__qaGame.scene.getScene("idle"), "state").potions = 999_999;
+  });
+  await expect.poll(async () => (await read()).text).toContain("購入資金OK");
+  await setGoal("ja", 0, 1_000_000, [0, 1]);
+  await expect.poll(async () => (await read()).text).toContain("「転生」");
+  await page.screenshot({ path: "e2e/screenshots/potion-goal-ready.png", animations: "disabled" });
+  await setGoal("ja", 1, 0, []);
+  await expect.poll(async () => (await read()).visible).toBe(false);
+  await expect.poll(async () => (await read()).enabled).toBe(true);
+});
+
+test("requirements show shortages and accent only affordable actions in both layouts", async ({ page }) => {
+  test.setTimeout(60_000);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1180, height: 757 }]) {
+    await page.setViewportSize(viewport);
+    await waitForSceneObjects(page, ["workshop-order-0"]);
+    for (const lang of ["ja", "en"]) {
+      await page.goto(`/?lang=${lang}`);
+      await page.waitForFunction(() => !!window.__qaGame);
+      await waitForSceneObjects(page, ["workshop-order-0"]);
+      for (const potions of [0, 119.5, 120, 500]) {
+        await page.evaluate(({ lang, potions }) => {
+          const scene = window.__qaGame.scene.getScene("idle");
+          Reflect.set(scene, "lang", lang);
+          Object.assign(Reflect.get(scene, "state"), { potions, completedContracts: [], clickPower: 1, prestigeCount: 0, counts: {} });
+        }, { lang, potions });
+        const read = () => page.evaluate(() => {
+          const scene = window.__qaGame.scene.getScene("idle");
+          const root = scene.children.list.find(node => node.type === "Container" &&
+            (node as Phaser.GameObjects.Container).getByName("workshop-order-0")) as Phaser.GameObjects.Container;
+          return [0, 1].map(index => {
+            const node = root.getByName(`workshop-order-${index}`) as Phaser.GameObjects.Text;
+            return { text: node.text, ready: node.getData("ready"), width: node.width, height: node.height };
+          });
+        });
+        await expect.poll(async () => (await read())[0]!.ready).toBe(potions >= 120);
+        await expect.poll(async () => (await read())[0]!.text).toContain(
+          potions >= 120 ? (lang === "ja" ? "納品できる" : "Deliver now") :
+            (lang === "ja" ? `あと${Math.ceil(120 - potions)}` : `${Math.ceil(120 - potions)} more`));
+        await expect.poll(async () => (await read())[1]!.ready).toBe(potions >= 500);
+        const rows = await read();
+        for (const row of rows) {
+          expect(row.width, `${lang} ${potions}: ${row.text}`).toBeLessThan(viewport.width === 390 ? 186 : 332);
+          expect(row.height).toBeLessThan(viewport.width === 390 ? 73 : 56);
+        }
+        if (potions === 0 || potions === 120) await page.screenshot({
+          path: `e2e/screenshots/potion-requirements-${lang}-${viewport.width}-${potions}.png`, animations: "disabled",
+        });
+      }
+    }
+  }
 });
