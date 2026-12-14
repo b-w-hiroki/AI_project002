@@ -1,0 +1,21 @@
+{
+  "summary": "カラーマッチの英語画面で未保存時の出題表記を英語にする（PR #461）",
+  "areas": {
+    "color-match": {
+      "spec": {
+        "status": "updated",
+        "reason": "言語ごとの初期表記と、保存済みの有効な設定が優先されることを記載。"
+      },
+      "design": {
+        "status": "updated",
+        "reason": "Sceneから言語別の既定表記を設定処理に渡す責務を記載。"
+      }
+    }
+  },
+  "validation": [
+    "元のPRコミットで Browser E2E と WebKit Smoke は成功。main取り込み後の正確なコミットでCIを再確認する。"
+  ],
+  "limitations": [
+    "実機の表示・操作は未確認。旧PRで失敗した別作品のWebKit確認を今回の出題表記の成否と混同しない。"
+  ]
+}
