@@ -1,0 +1,22 @@
+{
+  "summary": "fist-legend の開発依存更新（PR #466）",
+  "areas": {
+    "fist-legend": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "開発依存とロックファイル以外の差分がなく、ルール・操作・保存形式の仕様は変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "テスト・型定義・lint・ビルドの依存バージョン更新に限り、起動コマンドと実装の責務分担は変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "更新記録追加前の 057d3d1c57acaec71e14b37cdd700c116ca2aea7: WebKit Smoke: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125232539) / Browser E2E: failure (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125232439) / Benchmark game WebKit positive-controls (not AI A/B): success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125232418)。記録の追加後は新しいコミットで再検証する。"
+  ],
+  "limitations": [
+    "物理端末・公開先での確認とビルド成果物の同一性検証は未実施。",
+    "元の Browser E2E は別作品 karma-quest の WebKit 保存テストで失敗。記録追加では修正しない。"
+  ]
+}
