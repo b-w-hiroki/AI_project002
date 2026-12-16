@@ -3031,8 +3031,27 @@ test("two tabs serialize raid claims, evaluations, and best years", { tag: "@web
       return { amount, year, total, elapsedMs: Math.round(performance.now() - start), sessionOnly: progress.hasUnavailableProgress() };
     }, { amount, year });
     const updates = await Promise.all([update(page, 10, 6), update(other, 20, 4)]);
-    expect((await saved()).total, `Concurrent update results: ${JSON.stringify(updates)}`).toBe(610);
-    expect(await page.evaluate(() => localStorage.getItem("karma_quest_best_stage_v1"))).toBe("6");
+    const diagnostic = `Concurrent update results: ${JSON.stringify(updates)}`;
+    expect(updates.map(result => result.sessionOnly), diagnostic).toEqual([false, false]);
+    // Starting at 580, either +10 or +20 may acquire the lock first.
+    expect([[590, 610], [610, 600]], diagnostic).toContainEqual(updates.map(result => result.total));
+    const readProgress = (target: Page) => target.evaluate(() => ({
+      total: localStorage.getItem("karma_quest_total_eval_v1"),
+      best: localStorage.getItem("karma_quest_best_stage_v1"),
+    }));
+    const expectedProgress = { total: "610", best: "6" };
+    const readBothTabs = () => Promise.all([readProgress(page), readProgress(other)]);
+    // A completed write and its visibility in another tab need not be observed
+    // on the same turn. Still require converged values in both tabs.
+    await expect.poll(readBothTabs, {
+      message: `Both tabs must observe persisted progress. ${diagnostic}`,
+      timeout: 5000,
+    }).toEqual([expectedProgress, expectedProgress]);
+    await Promise.all([page.reload(), other.reload()]);
+    await expect.poll(readBothTabs, {
+      message: "Both tabs must restore the same progress after reload",
+      timeout: 5000,
+    }).toEqual([expectedProgress, expectedProgress]);
   } finally { await other.close(); }
 });
 
