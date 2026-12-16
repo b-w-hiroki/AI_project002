@@ -1,0 +1,21 @@
+{
+  "summary": "カラーマッチのローカルE2Eで失敗動画の保存を選択可能にする",
+  "areas": {
+    "color-match": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "テスト実行時の録画だけを変更し、ゲームの表示・操作・採点は変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "既存のPlaywright設定だけで完結し、ゲームの実装構成や保存形式に変更はない。"
+      }
+    }
+  },
+  "validation": [
+    "録画設定の分岐をNodeで5件確認。未指定・0・CI=true・CI=1でoff、ローカルの明示指定でretain-on-failure。"
+  ],
+  "limitations": [
+    "検証環境のChromium本体がなく、実際の動画保存とゲームのE2Eは未確認。"
+  ]
+}
