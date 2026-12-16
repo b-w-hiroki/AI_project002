@@ -16,7 +16,7 @@ Scene再生成と回転を区別し、残ったタイマーや入力で二重回
 ## 永続化
 [progress.ts](../../../games/color-match/src/logic/progress.ts) のキー:
 color_match_60s_best_score_v1 / color_match_60s_best_turbo_v1 / color_match_writing_mode_v1 / color_match_performance_v1。
-成績はcontent / color / switchの正答数・総数・反応時間・サンプル数。設定の不正値は既定表記へ戻す。
+成績はcontent / color / switchの正答数・総数・反応時間・サンプル数。`GameScene` は言語判定後、英語なら `english`、日本語なら `hiragana` を `loadWritingMode` の既定値として渡す。表記の保存キーと既存の対応値は変更せず、有効な保存値を優先する。
 統計形式を変える場合は旧値の正規化と「出題なし」の表示を確認する。
 
 ## 検証と参照
