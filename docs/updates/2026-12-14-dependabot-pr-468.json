@@ -4,18 +4,20 @@
     "karma-quest": {
       "spec": {
         "status": "unchanged",
-        "reason": "開発依存とロックファイル以外の差分がなく、ルール・操作・保存形式の仕様は変更しない。"
+        "reason": "開発依存の更新と二タブ保存のE2E判定の補強のみ。ゲームのルール・操作・保存形式は変更しない。"
       },
       "design": {
         "status": "unchanged",
-        "reason": "テスト・型定義・lint・ビルドの依存バージョン更新に限り、起動コマンドと実装の責務分担は変更しない。"
+        "reason": "テスト・型定義・lint・ビルドの依存更新と既存E2Eの変更のみ。製品コード・起動コマンド・実装の責務分担は変更しない。"
       }
     }
   },
   "validation": [
-    "更新記録追加前の b2f5507da5423df1b7e09a3e98a23ac3ef61ff01: WebKit Smoke: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125235868) / Browser E2E: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125235869)。記録の追加後は新しいコミットで再検証する。"
+    "更新記録追加前の b2f5507da5423df1b7e09a3e98a23ac3ef61ff01: WebKit Smoke: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125235868) / Browser E2E: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125235869)。記録の追加後は新しいコミットで再検証する。",
+    "fe93c464e34d87508d40719c1b33fd1c153630bb の WebKit Smoke（https://github.com/b-w-hiroki/AI_project002/actions/runs/49189108900）では、二タブの加算結果が590／610、両方ともセッション限定ではなかったが、完了直後の元タブ読み取りで失敗。続くテスト変更では戻り値の直列順を検査し、両タブと再読み込み後に累計610・最高年6が観測できることを要求する。新しいコミットのCIは未確認。"
   ],
   "limitations": [
-    "物理端末・公開先での確認とビルド成果物の同一性検証は未実施。"
+    "物理端末・公開先での確認とビルド成果物の同一性検証は未実施。",
+    "旧失敗の原因がタブ間の反映遅延であるかは未確定。新しい判定が失敗する場合は永続化・反映の問題と区別できる診断を確認し、合格扱いにしない。"
   ]
 }
