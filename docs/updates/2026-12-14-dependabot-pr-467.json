@@ -1,0 +1,21 @@
+{
+  "summary": "sangoku-tap の開発依存更新（PR #467）",
+  "areas": {
+    "sangoku-tap": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "開発依存とロックファイル以外の差分がなく、ルール・操作・保存形式の仕様は変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "テスト・型定義・lint・ビルドの依存バージョン更新に限り、起動コマンドと実装の責務分担は変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "更新記録追加前の d31f9f0f59b4f2afbbee96e82e347d9e1b51ea3b: WebKit Smoke: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125232155) / Browser E2E: success (https://github.com/b-w-hiroki/AI_project002/actions/runs/49125232255)。記録の追加後は新しいコミットで再検証する。"
+  ],
+  "limitations": [
+    "物理端末・公開先での確認とビルド成果物の同一性検証は未実施。"
+  ]
+}
