@@ -1,0 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  /* 文字は5段階だけ: 12 / 14 / 17 / 22 / 32 */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 22px;
+  --text-lg--line-height: 28px;
+  --text-xl: 32px;
+  --text-xl--line-height: 36px;
+  --text-2xl: 32px;
+  --text-2xl--line-height: 36px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 32px;
+  --text-4xl--line-height: 36px;
+  --text-5xl: 32px;
+  --text-5xl--line-height: 36px;
+}
+
+:root {
+  color-scheme: light;
+  /* あおまる商店街 共通型紙: 6色だけ（紙 / 墨 / 朱赤 / 鳥青 / くちばし / 木茶） */
+  --cream: #fffaf0;
+  --ink: #2b2118;
+  --red: #b93a2a;
+  --blue: #3f9fd8;
+  --yellow: #f6b73c;
+  --brown: #8a5a33;
+  --bg: var(--cream);
+  --surface: var(--cream);
+  --text: var(--ink);
+  --dim: var(--brown);
+  --border: var(--ink);
+  --accent: var(--red);
+  --on-accent: var(--cream);
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+html, body {
+  background: var(--cream);
+}
+
+/* 外側の帯も紙色。ホストのテーマ色で黒帯にしない */
+.hatch-space-root[data-hatch-space-root] {
+  background: var(--cream) !important;
+}
+
+body {
+  font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN",
+    "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+/* 押しボタン: 角丸12px・枠3pxで統一。押すと沈む。 */
+.btn-push {
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 60ms ease, box-shadow 60ms ease;
+  touch-action: manipulation;
+  user-select: none;
+}
+.btn-push:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.92); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop-in { animation: pop-in 240ms ease-out both; }
+
+@keyframes stamp-in {
+  0% { transform: scale(1.6) rotate(-8deg); opacity: 0; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+.stamp-in { animation: stamp-in 300ms ease-out 300ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .stamp-in { animation: none; }
+}

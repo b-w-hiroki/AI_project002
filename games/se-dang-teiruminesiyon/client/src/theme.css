@@ -1,0 +1,111 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 17px;
+  --text-lg--line-height: 24px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 28px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 40px;
+  --text-4xl: 32px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 32px;
+  --text-5xl--line-height: 40px;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #16233f;
+  --surface: #1e2f52;
+  --text: #fffaf0;
+  --dim: #bfcddd; /* 副次文字：墨紺と同系統の弱色（面の上でもコントラスト8:1超） */
+  --border: rgba(127,178,212,0.5);
+  --accent: #f6b73c;
+  --on-accent: #16233f;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: #16233f;
+}
+
+button {
+  -webkit-touch-callout: none;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes banner-pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translate(-50%, -50%); }
+  20% { transform: translate(calc(-50% - 7px), -50%); }
+  40% { transform: translate(calc(-50% + 7px), -50%); }
+  60% { transform: translate(calc(-50% - 5px), -50%); }
+  80% { transform: translate(calc(-50% + 5px), -50%); }
+}
+@keyframes dot-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+}
+
+.anim-banner { animation: banner-pop 0.3s ease-out both; }
+.anim-shake { animation: shake-x 0.45s ease-in-out; }
+.anim-dot { animation: dot-pulse 0.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-banner, .anim-shake, .anim-dot {
+    animation: none;
+  }
+}
+
+/* リッチ化：動き（意味のあるものだけ） */
+@keyframes aomaru-bob { 0%,100%{transform:translateY(0) rotate(-1deg)} 50%{transform:translateY(-3px) rotate(1deg)} }
+@keyframes aomaru-jump { 0%,100%{transform:translateY(0)} 35%{transform:translateY(-9px) rotate(-3deg)} 65%{transform:translateY(-2px) rotate(3deg)} }
+@keyframes wing-l { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(-26deg)} }
+@keyframes wing-r { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(26deg)} }
+@keyframes scarf { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(9deg)} }
+@keyframes twinkle { 0%,100%{opacity:.15} 50%{opacity:.55} }
+@keyframes snow-fall { 0%{transform:translate(0,-10px)} 100%{transform:translate(-14px,860px)} }
+@keyframes ripple { 0%{transform:scale(1);opacity:.9} 100%{transform:scale(1.55);opacity:0} }
+@keyframes sparkle-pop { 0%{transform:scale(.4) rotate(0deg);opacity:0} 45%{opacity:1} 100%{transform:scale(1.25) rotate(35deg);opacity:0} }
+@keyframes window-pop { 0%{transform:scaleY(.3)} 60%{transform:scaleY(1.35)} 100%{transform:scaleY(1)} }
+@keyframes confetti-fall { 0%{transform:translateY(0) rotate(0deg);opacity:1} 100%{transform:translateY(560px) rotate(540deg);opacity:0} }
+.anim-aomaru-bob{animation:aomaru-bob 2.6s ease-in-out infinite}
+.anim-aomaru-jump{animation:aomaru-jump .7s ease-in-out infinite}
+.anim-wing-l{animation:wing-l .45s ease-in-out infinite}
+.anim-wing-r{animation:wing-r .45s ease-in-out infinite}
+.anim-scarf{animation:scarf 1.8s ease-in-out infinite}
+.anim-twinkle{animation:twinkle 4s ease-in-out infinite}
+.anim-snow{animation:snow-fall 18s linear infinite}
+.anim-ripple{animation:ripple .65s ease-out both}
+.anim-sparkle{animation:sparkle-pop .8s ease-out both}
+.anim-window{animation:window-pop .45s ease-out both;transform-origin:bottom}
+.anim-confetti{animation:confetti-fall 1.7s ease-in both}
+@media (prefers-reduced-motion: reduce){
+  .anim-aomaru-bob,.anim-aomaru-jump,.anim-wing-l,.anim-wing-r,.anim-scarf,.anim-twinkle,.anim-snow,.anim-ripple,.anim-sparkle,.anim-window,.anim-confetti{animation:none}
+}

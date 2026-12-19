@@ -1,0 +1,120 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+/* 6色だけ: 墨茶 / 白米 / 海苔緑 / 鳥青 / 梅赤 / 卵黄 */
+:root {
+  color-scheme: light;
+  --ink: #2b2118;
+  --rice: #ffffff;
+  --nori: #1e4d3a;
+  --bird: #2e9bd6;
+  --ume: #e5484d;
+  --yolk: #f2b705;
+  --bg: var(--rice);
+  --surface: var(--rice);
+  --text: var(--ink);
+  --dim: var(--ink);
+  --border: var(--ink);
+  --accent: var(--nori);
+  --on-accent: var(--rice);
+  --radius: 16px;
+  --space-surface: var(--rice);
+  --space-surface-alt: var(--rice);
+  --space-muted: var(--ink);
+  --space-border: var(--ink);
+  --space-accent: var(--nori);
+}
+
+body {
+  font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--rice);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+button:focus-visible {
+  outline: 4px solid var(--ume);
+  outline-offset: 2px;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes fly-serve {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(150px, -120px) scale(0.45); opacity: 0; }
+}
+@keyframes float-up {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -56px); opacity: 0; }
+}
+@keyframes ticket-in {
+  0% { transform: translateY(-18px) rotate(-3deg); opacity: 0; }
+  100% { transform: translateY(0) rotate(-2deg); opacity: 1; }
+}
+@keyframes fever-stripes {
+  0% { background-position: 0 0; }
+  100% { background-position: 56px 0; }
+}
+
+.anim-bob { animation: bob 1.6s ease-in-out infinite; }
+.anim-shake { animation: shake-x 0.28s ease-in-out 2; }
+.anim-pop { animation: pop-in 0.32s ease-out both; }
+.anim-serve { animation: fly-serve 0.42s ease-in both; }
+.anim-float { animation: float-up 0.8s ease-out both; }
+.anim-ticket { animation: ticket-in 0.25s ease-out both; }
+
+.fever-bg {
+  background-color: var(--rice);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--yolk) 0 14px,
+    var(--rice) 14px 42px
+  );
+  animation: fever-stripes 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-shake, .anim-pop, .anim-serve, .anim-float, .anim-ticket, .fever-bg {
+    animation: none;
+  }
+}

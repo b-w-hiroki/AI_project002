@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 14px;
+  --text-xs--line-height: 20px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 18px;
+  --text-base--line-height: 26px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 36px;
+  --text-3xl--line-height: 42px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 42px;
+  --text-5xl: 64px;
+  --text-5xl--line-height: 68px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f6efe0;
+  --surface: #fffdf6;
+  --text: #26304a;
+  --dim: #6b7690;
+  --border: #26304a;
+  --accent: #3e9be9;
+  --on-accent: #fffdf6;
+  --radius: 12px;
+  --candy: #f2a93b;
+  --paper: #f6efe0;
+  --bird: #3e9be9;
+  --ink: #26304a;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* 長押しで吹き出し・選択が出て操作を邪魔しないように */
+.game-root {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c",
+    "Hiragino Sans", sans-serif;
+  background: var(--bg);
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes flap {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-38deg); }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(0) scale(1.12); }
+  100% { opacity: 0; transform: translateY(-52px) scale(1); }
+}
+@keyframes pop-out {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-34px) scale(1.14); opacity: 0; }
+}
+@keyframes fever-flash {
+  0%, 100% { background-color: #e5484d; }
+  50% { background-color: #f2a93b; }
+}
+@keyframes tremble {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(1.5px, -1px); }
+  50% { transform: translate(-1.5px, 1px); }
+  75% { transform: translate(1px, 1.5px); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+@keyframes rank-in {
+  0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.anim-bob { animation: bob 0.9s ease-in-out infinite; }
+.anim-bob-fast { animation: bob 0.38s ease-in-out infinite; }
+.anim-tremble { animation: tremble 0.09s linear infinite; }
+.anim-shake { animation: shake-x 0.28s ease-in-out 2; }
+.anim-float-up { animation: float-up 0.95s ease-out forwards; }
+.anim-pop-out { animation: pop-out 0.5s ease-out forwards; transform-origin: 160px 160px; }
+.anim-fever { animation: fever-flash 0.45s step-end infinite; }
+.anim-rank { animation: rank-in 0.55s ease-out both; }
+.bird-wing { transform-origin: 18px 34px; animation: flap 0.55s ease-in-out infinite; }
+.bird-wing-fast { transform-origin: 18px 34px; animation: flap 0.24s ease-in-out infinite; }
+.star-dot { animation: twinkle 2.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-bob-fast, .anim-shake, .anim-tremble, .anim-fever,
+  .bird-wing, .bird-wing-fast, .star-dot { animation: none; }
+}

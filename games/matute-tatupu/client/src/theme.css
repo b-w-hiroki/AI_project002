@@ -1,0 +1,248 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  /* 型紙: 文字は5段階＋主役。最小12px、行間は字の1.5倍前後。
+     合図「いまだ！」だけ68pxで画面の主役にする。 */
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 17px;
+  --text-base--line-height: 26px;
+  --text-lg: 19px;
+  --text-lg--line-height: 29px;
+  --text-xl: 22px;
+  --text-xl--line-height: 31px;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 34px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 40px;
+  --text-4xl: 40px;
+  --text-4xl--line-height: 48px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 56px;
+  --text-6xl: 56px;
+  --text-6xl--line-height: 64px;
+  --text-7xl: 68px;
+  --text-7xl--line-height: 76px;
+}
+
+/* 型紙: paper #fffaf0, warm ink, blue #3f9fd8/#2a729f (deep blue >=4.5:1 on paper), yellow #f6b73c
+   only as a small accent (beak, feint/signal moment); large warm areas
+   use desaturated #eec27a at low opacity. Green/red are meaning color
+   only: strong at the signal/foul moment, muted while waiting. */
+:root {
+  color-scheme: light;
+  --bg: #fffaf0;
+  --surface: #fffaf0;
+  --text: #2b2620;
+  --dim: #6f665c;
+  --border: rgba(43, 38, 32, 0.18);
+  --accent: #2a729f;
+  --on-accent: #fffaf0;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes rise-in {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.rise-in { animation: rise-in 0.4s ease-out both; }
+
+@keyframes signal-pop {
+  0% { transform: scale(0.985); }
+  45% { transform: scale(1.008); }
+  100% { transform: scale(1); }
+}
+.signal-pop { animation: signal-pop 0.28s ease-out both; }
+
+@keyframes wait-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+.wait-breathe { animation: wait-breathe 1.6s ease-in-out infinite; }
+
+@keyframes foul-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  45% { transform: translateX(8px); }
+  70% { transform: translateX(-5px); }
+  90% { transform: translateX(3px); }
+}
+.foul-shake { animation: foul-shake 0.4s ease-out both; }
+
+@keyframes judge-pop {
+  0% { transform: scale(1.18); opacity: 0; }
+  35% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.judge-pop { animation: judge-pop 0.34s ease-out both; }
+
+@keyframes ring-burst {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+.ring-burst { animation: ring-burst 0.45s ease-out both; }
+
+
+@keyframes rank-in {
+  0% { transform: scale(2.2) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.rank-in { animation: rank-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+
+/* あおまる idle bob while waiting — small, so the signal still pops. */
+@keyframes bird-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-5px) rotate(1.5deg); }
+}
+.bird-bob { animation: bird-bob 1.8s ease-in-out infinite; }
+
+/* あおまる cracking up at a foul. */
+@keyframes bird-laugh {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-7px) rotate(-5deg); }
+  55% { transform: translateY(1px) rotate(4deg); }
+  80% { transform: translateY(-5px) rotate(-3deg); }
+}
+.bird-laugh { animation: bird-laugh 0.45s ease-in-out 3; }
+
+/* Long-wait tension: the whole bird trembles a little. */
+@keyframes bird-tremble {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1.6px); }
+  75% { transform: translateX(1.6px); }
+}
+.bird-tremble { animation: bird-tremble 0.14s linear infinite; }
+
+/* Foul: あおまる topples over, dizzy. The funny failure face. */
+@keyframes bird-fall {
+  0% { transform: rotate(0deg) translateY(0); }
+  35% { transform: rotate(-72deg) translateY(10px); }
+  55% { transform: rotate(-58deg) translateY(6px); }
+  75% { transform: rotate(-68deg) translateY(9px); }
+  100% { transform: rotate(-63deg) translateY(8px); }
+}
+.bird-fall {
+  transform-origin: 50% 85%;
+  animation: bird-fall 0.7s ease-out both;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .signal-pop, .wait-breathe, .foul-shake, .judge-pop,
+  .ring-burst, .rank-in,
+  .bird-bob, .bird-laugh, .bird-tremble {
+    animation: none;
+  }
+  .bird-fall { animation: none; transform: rotate(-63deg); }
+}
+
+/* --- rich scenery motion (visual only) --- */
+@keyframes tail-wag {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+.tail-wag {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: tail-wag 0.9s ease-in-out infinite;
+}
+
+@keyframes wing-flap-l {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-22deg); }
+  70% { transform: rotate(10deg); }
+}
+@keyframes wing-flap-r {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(22deg); }
+  70% { transform: rotate(-10deg); }
+}
+.wing-flap-l {
+  transform-box: fill-box;
+  transform-origin: 85% 15%;
+  animation: wing-flap-l 0.32s ease-in-out 3;
+}
+.wing-flap-r {
+  transform-box: fill-box;
+  transform-origin: 15% 15%;
+  animation: wing-flap-r 0.32s ease-in-out 3;
+}
+
+@keyframes bird-hop {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-16px); }
+  55% { transform: translateY(0); }
+  75% { transform: translateY(-8px); }
+  100% { transform: translateY(0); }
+}
+.bird-hop { animation: bird-hop 0.62s ease-out both; }
+
+@keyframes bird-tilt {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(3deg); }
+}
+.bird-tilt { animation: bird-tilt 0.55s ease-in-out infinite; }
+
+@keyframes lantern-flicker {
+  0%, 100% { opacity: 1; }
+  18% { opacity: 0.35; }
+  36% { opacity: 1; }
+  54% { opacity: 0.5; }
+  72% { opacity: 1; }
+}
+.lantern-flicker { animation: lantern-flicker 0.5s steps(1, end) infinite; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-14px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(210px) rotate(340deg); opacity: 0; }
+}
+.confetti-piece {
+  opacity: 0;
+  animation: confetti-fall 0.95s ease-out both;
+}
+
+@keyframes score-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  55% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.score-pop { animation: score-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+/* A finished round's feather lands on the strip. */
+@keyframes feather-in {
+  0% { scale: 1.9; opacity: 0; }
+  60% { scale: 0.92; opacity: 1; }
+  100% { scale: 1; opacity: 1; }
+}
+.feather-in { animation: feather-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tail-wag, .wing-flap-l, .wing-flap-r, .bird-hop, .bird-tilt,
+  .lantern-flicker, .score-pop, .feather-in {
+    animation: none;
+  }
+  .confetti-piece { animation: none; opacity: 0; }
+}

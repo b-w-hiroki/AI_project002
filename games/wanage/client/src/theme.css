@@ -1,0 +1,162 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  /* 文字は12/14/17/22/32だけ */
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 14px;
+  --text-base--line-height: 21px;
+  --text-lg: 17px;
+  --text-lg--line-height: 26px;
+  --text-xl: 17px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 33px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 36px;
+}
+
+:root {
+  color-scheme: light;
+  /* 軸は紙＋墨＋鳥青、黄は差し色10%以下。App.tsxの定数と同値 */
+  --ink: #22313a;
+  --paper: #fff8ec;
+  --white: #fffdf8;
+  --blue: #4fa3cb;
+  --blue-d: #256d99;
+  --yellow: #f2a81d;
+  --dim-ink: #4d616c;
+  --bg: var(--paper);
+  --surface: var(--white);
+  --text: var(--ink);
+  --dim: var(--dim-ink);
+  --border: var(--ink);
+  --accent: var(--blue-d);
+  --on-accent: var(--paper);
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}
+
+@keyframes wing-flap {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-38deg); }
+}
+@keyframes bird-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes peg-wobble {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(7deg); }
+  55% { transform: rotate(-6deg); }
+  80% { transform: rotate(3deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes popup-rise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  18% { transform: translateY(-8px) scale(1.15); opacity: 1; }
+  100% { transform: translateY(-52px) scale(1); opacity: 0; }
+}
+@keyframes stamp-in {
+  0% { transform: rotate(-18deg) scale(2.4); opacity: 0; }
+  60% { transform: rotate(-10deg) scale(0.92); opacity: 1; }
+  100% { transform: rotate(-10deg) scale(1); opacity: 1; }
+}
+@keyframes fever-banner {
+  0% { transform: scale(0.4) rotate(-6deg); opacity: 0; }
+  35% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+  55% { transform: scale(1) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: scale(1) translateY(-14px); opacity: 0; }
+}
+@keyframes arrow-nudge {
+  0%, 100% { transform: translateY(6px); opacity: 0.55; }
+  50% { transform: translateY(-8px); opacity: 1; }
+}
+@keyframes ring-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-wing, .anim-bob, .anim-arrow, .anim-ring-pulse { animation: none !important; }
+}
+
+/* 屋台の動き：提灯・のれん・紙吹雪・店主あおまる */
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes noren-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+@keyframes confetti-pop {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 46px)) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes burst-ray {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes sparkle-twinkle {
+  0%, 100% { transform: scale(0.7) rotate(0deg); opacity: 0.55; }
+  50% { transform: scale(1.15) rotate(20deg); opacity: 1; }
+}
+@keyframes bird-peek {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes glow-flicker {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.07); }
+  70% { transform: scale(0.97); }
+}
+@keyframes halo-pulse {
+  0%, 100% { transform: scale(0.82); }
+  50% { transform: scale(1.18); }
+}
+@keyframes wind-streak {
+  0% { transform: translateX(calc(var(--dir, 1) * -14px)); opacity: 0.15; }
+  50% { opacity: 0.45; }
+  100% { transform: translateX(calc(var(--dir, 1) * 14px)); opacity: 0.15; }
+}
+/* 紙の厚み：ぼかさないハードシャドウだけ */
+button {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+button:active {
+  box-shadow: 1px 1px 0 var(--ink);
+}
+button:disabled {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-lantern, .anim-noren, .anim-confetti, .anim-burst-ray, .anim-sparkle, .anim-peek, .anim-glow, .anim-halo, .anim-wind { animation: none !important; }
+}

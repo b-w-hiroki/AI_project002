@@ -1,0 +1,320 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #26313B;
+  --surface: #3E7CB1;
+  --text: #F6EFE0;
+  --dim: #B9D2E4;
+  --border: #3E7CB1;
+  --accent: #E8A13A;
+  --on-accent: #F6EFE0;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+html, body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  background: #26313B;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+.garden-bg {
+  background: #26313B;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop-in { animation: pop-in 0.35s ease-out both; }
+
+@keyframes stamp-in {
+  0% { transform: scale(2.2) rotate(-18deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+.stamp-in { animation: stamp-in 0.45s ease-out both; }
+
+@keyframes float-up {
+  0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+  20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
+  100% { transform: translate(-50%, -44px) scale(1); opacity: 0; }
+}
+.float-up { animation: float-up 0.9s ease-out both; }
+
+@keyframes bump-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+.bump-shake { animation: bump-shake 0.18s ease-in-out 2; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-4%) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(430px) rotate(560deg); opacity: 0; }
+}
+.confetti-piece { animation: confetti-fall 1.15s ease-in both; }
+
+/* 星: 浮遊しながら回る */
+@keyframes star-float {
+  from { transform: translateY(3%) rotate(-8deg) scale(1); }
+  to { transform: translateY(-9%) rotate(10deg) scale(1.13); }
+}
+.star-twinkle {
+  transform-origin: center; transform-box: fill-box;
+  animation: star-float 0.9s ease-in-out infinite alternate;
+}
+@keyframes star-glow-pulse {
+  from { transform: scale(0.82); opacity: 0.16; }
+  to { transform: scale(1.18); opacity: 0.34; }
+}
+.star-glow {
+  transform-origin: center; transform-box: fill-box;
+  animation: star-glow-pulse 1.1s ease-in-out infinite alternate;
+}
+
+/* 旗: はためく */
+@keyframes goal-wave {
+  from { transform: rotate(-5deg) skewY(-3deg); }
+  to { transform: rotate(6deg) skewY(4deg); }
+}
+.goal-wave {
+  transform-origin: 0% 50%; transform-box: fill-box;
+  animation: goal-wave 0.85s ease-in-out infinite alternate;
+}
+@keyframes goal-ring-pulse {
+  0% { transform: scale(0.78); opacity: 0.85; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+.goal-ring {
+  transform-origin: center; transform-box: fill-box;
+  animation: goal-ring-pulse 1.25s ease-out infinite;
+}
+@keyframes sparkle-twinkle {
+  from { transform: scale(0.35) rotate(0deg); opacity: 0.25; }
+  to { transform: scale(1.15) rotate(35deg); opacity: 1; }
+}
+.sparkle-twinkle {
+  transform-origin: center; transform-box: fill-box;
+  animation: sparkle-twinkle 0.8s ease-in-out infinite alternate;
+}
+
+/* 遠景: 雲が流れ、木々と草がそよぐ（SVG内は 1px = 1ユーザー単位） */
+@keyframes cloud-drift {
+  from { transform: translateX(-0.09px); }
+  to { transform: translateX(0.17px); }
+}
+.cloud-drift { animation: cloud-drift 8s ease-in-out infinite alternate; }
+@keyframes sky-bird-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(0.32px, -0.04px); }
+}
+.sky-bird { animation: sky-bird-drift 6s ease-in-out infinite alternate; }
+@keyframes tree-sway {
+  from { transform: rotate(-1.5deg); }
+  to { transform: rotate(1.5deg); }
+}
+.tree-sway {
+  transform-origin: 50% 100%; transform-box: fill-box;
+  animation: tree-sway 3.4s ease-in-out infinite alternate;
+}
+@keyframes grass-sway {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg); }
+}
+.grass-blade {
+  transform-origin: 50% 100%; transform-box: fill-box;
+  animation: grass-sway 1.8s ease-in-out infinite alternate;
+}
+
+/* 生け垣の葉むらがそよぐ */
+@keyframes leaf-sway {
+  from { transform: rotate(-8deg) scale(0.94); }
+  to { transform: rotate(8deg) scale(1.08); }
+}
+.leaf {
+  transform-origin: center; transform-box: fill-box;
+  animation: leaf-sway 1.6s ease-in-out infinite alternate;
+}
+
+/* 通った道が色づく */
+@keyframes visited-in {
+  from { transform: scale(0.55); opacity: 0; }
+  to { transform: scale(1); opacity: 0.9; }
+}
+.visited-cell {
+  transform-origin: center; transform-box: fill-box; opacity: 0.9;
+  animation: visited-in 0.35s ease-out both;
+}
+
+/* 鳥: 待機の上下、走行の弾み、クリアのジャンプ */
+@keyframes bird-idle-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2.5px); }
+}
+.bird-idle { animation: bird-idle-bob 1.5s ease-in-out infinite alternate; }
+@keyframes bird-run-bob {
+  from { transform: translateY(0) rotate(-1.5deg); }
+  to { transform: translateY(-4.5px) rotate(1.5deg); }
+}
+.bird-run { animation: bird-run-bob 0.16s ease-in-out infinite alternate; }
+@keyframes bird-celebrate-jump {
+  from { transform: translateY(0) rotate(-5deg); }
+  to { transform: translateY(-11px) rotate(6deg); }
+}
+.bird-celebrate { animation: bird-celebrate-jump 0.27s ease-in-out infinite alternate; }
+
+.wing, .leg-a, .leg-b, .tail, .eye, .bird-shadow { transform-box: fill-box; }
+.wing { transform-origin: 82% 12%; }
+.leg-a, .leg-b { transform-origin: 50% 0%; }
+.tail { transform-origin: 92% 55%; }
+.eye { transform-origin: center; }
+.bird-shadow { transform-origin: center; }
+
+@keyframes wing-flap {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(30deg); }
+}
+.bird-run .wing, .bird-celebrate .wing { animation: wing-flap 0.17s ease-in-out infinite alternate; }
+@keyframes wing-idle {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(7deg); }
+}
+.bird-idle .wing { animation: wing-idle 1.5s ease-in-out infinite alternate; }
+
+@keyframes leg-step {
+  from { transform: rotate(26deg); }
+  to { transform: rotate(-26deg); }
+}
+.bird-run .leg-a { animation: leg-step 0.16s ease-in-out infinite alternate; }
+.bird-run .leg-b { animation: leg-step 0.16s ease-in-out infinite alternate-reverse; }
+.bird-celebrate .leg-a, .bird-celebrate .leg-b { transform: rotate(-14deg); }
+
+@keyframes tail-wag {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(9deg); }
+}
+.bird-run .tail, .bird-celebrate .tail { animation: tail-wag 0.3s ease-in-out infinite alternate; }
+.bird-idle .tail { animation: tail-wag 1.1s ease-in-out infinite alternate; }
+
+@keyframes bird-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+.eye { animation: bird-blink 3.6s ease-in-out infinite; }
+
+@keyframes bird-shadow-pulse {
+  from { transform: scaleX(1); opacity: 0.2; }
+  to { transform: scaleX(0.78); opacity: 0.12; }
+}
+.bird-run .bird-shadow, .bird-celebrate .bird-shadow {
+  animation: bird-shadow-pulse 0.16s ease-in-out infinite alternate;
+}
+
+/* 走行の土ぼこり */
+@keyframes dust-puff {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0.55; }
+  100% { transform: translate(-17px, -7px) scale(1.35); opacity: 0; }
+}
+.dust-puff { animation: dust-puff 0.5s ease-out infinite; }
+
+/* 星取得のきらめき */
+.sparkle-piece {
+  width: 8px; height: 8px; margin: -4px 0 0 -4px;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%);
+  animation: sparkle-burst 0.7s ease-out both;
+}
+@keyframes sparkle-burst {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0) rotate(140deg); opacity: 0; }
+}
+
+/* かぜの面: 風の筋が左から右へ抜ける */
+@keyframes wind-streak {
+  0% { transform: translateX(-70px); opacity: 0; }
+  18% { opacity: 0.45; }
+  82% { opacity: 0.45; }
+  100% { transform: translateX(470px); opacity: 0; }
+}
+.wind-streak { opacity: 0; animation: wind-streak 1.7s linear infinite; }
+
+@keyframes urgent-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.urgent { animation: urgent-pulse 0.5s ease-in-out infinite; }
+
+@keyframes rise-in {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.rise-in { animation: rise-in 0.4s ease-out both; }
+
+/* 着地の潰れ: 滑り終わった瞬間に一度だけ */
+@keyframes land-squash {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.14, 0.8); }
+  65% { transform: scale(0.94, 1.08); }
+  100% { transform: scale(1, 1); }
+}
+.land-squash {
+  transform-origin: 50% 100%;
+  animation: land-squash 0.24s ease-out both;
+}
+
+/* 前景の葉がゆっくり揺れる */
+@keyframes fg-leaf-sway {
+  from { transform: rotate(-2.5deg); }
+  to { transform: rotate(2.5deg); }
+}
+.fg-leaf {
+  transform-origin: 0% 50%; transform-box: fill-box;
+  animation: fg-leaf-sway 3.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .stamp-in, .float-up, .bump-shake, .confetti-piece,
+  .star-twinkle, .star-glow, .goal-wave, .goal-ring, .sparkle-twinkle,
+  .cloud-drift, .sky-bird, .tree-sway, .grass-blade, .leaf, .visited-cell,
+  .bird-idle, .bird-run, .bird-celebrate, .wing, .leg-a, .leg-b, .tail,
+  .eye, .bird-shadow, .dust-puff, .sparkle-piece,
+  .urgent, .rise-in, .land-squash, .fg-leaf, .wind-streak { animation: none; }
+  .bird-svg { transition: none; }
+}
+
+/* ステージは残り高さ（Fill）に必ず収める。低い画面でも操作部が隠れない */
+.stage-fill { container-type: size; }
+.stage-size {
+  width: min(100%, 58dvh, 400px);
+  width: min(100cqw, calc(100cqh - 40px), 400px);
+}
+.no-callout { -webkit-touch-callout: none; }

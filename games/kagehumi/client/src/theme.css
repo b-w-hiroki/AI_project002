@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+/* 6色だけ: 紙 / 墨紺 / 鳥の青 / 影 / 太陽の黄 / 珊瑚 */
+:root {
+  color-scheme: light;
+  --paper: #fff6e3;
+  --ink: #22303e;
+  --blue: #2e9bd6;
+  --shadow: #46586b;
+  --sun: #ffc93c;
+  --coral: #ff6b4a;
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--shadow);
+  --border: var(--ink);
+  --accent: var(--coral);
+  --on-accent: var(--paper);
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: light;
+    --bg: var(--paper);
+    --surface: var(--paper);
+    --text: var(--ink);
+    --dim: var(--shadow);
+    --border: var(--ink);
+    --accent: var(--coral);
+    --on-accent: var(--paper);
+  }
+}
+
+@layer base {
+  html, body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro",
+      "Zen Maru Gothic", "M PLUS Rounded 1c", "Yu Gothic UI", sans-serif;
+    font-weight: 700;
+    background: var(--paper);
+    color: var(--ink);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button {
+    font-family: inherit;
+    font-weight: 800;
+    min-height: 2.5rem;
+    cursor: pointer;
+  }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes stamp-in {
+  0% { transform: scale(2.4) rotate(-18deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes rise-fade {
+  0% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -56px) scale(1.15); opacity: 0; }
+}
+@keyframes sun-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* 低い画面（横向き等）でもタイトル・結果・一時停止のボタンまで
+   スクロールして届くようにする。子要素は縮めずに並べる。 */
+.scene-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.scene-scroll > * {
+  flex-shrink: 0;
+}
+/* 長押しの吹き出し・選択で操作が邪魔されないように */
+.game-stage {
+  -webkit-touch-callout: none;
+}
+
+.anim-pop { animation: pop-in 0.35s ease-out both; }
+.anim-stamp { animation: stamp-in 0.45s ease-out both; }
+.anim-float { animation: float-y 1.6s ease-in-out infinite; }
+.anim-wiggle { animation: wiggle 0.9s ease-in-out infinite; }
+.anim-score-pop { animation: rise-fade 0.8s ease-out both; }
+.anim-sun-spin { animation: sun-spin 14s linear infinite; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop, .anim-stamp, .anim-float, .anim-wiggle, .anim-sun-spin {
+    animation: none;
+  }
+}
+
+/* ボタンの二度押しでズーム・遅延しない。長押しの吹き出しも出さない */
+button {
+  touch-action: manipulation;
+}
+html, body {
+  -webkit-touch-callout: none;
+}
+
+/* 低い画面（高さ約600px）でも開始・結果のボタンが画面内に収まるよう縮める */
+@media (max-height: 720px) {
+  .scene-scroll {
+    padding-top: 10px;
+  }
+  .title-h1 {
+    font-size: 42px !important;
+  }
+  .title-hero {
+    height: 116px !important;
+    transform: scale(0.72);
+    transform-origin: top center;
+    margin-bottom: -6px;
+  }
+  .title-steps {
+    transform: scale(0.9);
+    margin-top: -4px;
+  }
+  .title-start {
+    margin-top: 8px !important;
+  }
+  .result-bird {
+    height: 80px;
+    transform: scale(0.76);
+    transform-origin: top center;
+  }
+  .result-score {
+    font-size: 46px !important;
+  }
+  .result-tight {
+    margin-top: 10px !important;
+  }
+  /* 保存失敗の行が出ても「もういっかい／タイトルへ」が下に張り付いて押せる */
+  .result-actions {
+    position: sticky;
+    bottom: 10px;
+    z-index: 10;
+    padding: 8px 16px 4px;
+    border-radius: 28px;
+    background: rgba(255, 246, 227, 0.94);
+  }
+}

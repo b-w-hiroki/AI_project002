@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #fff6e3;
+  --surface: #fff6e3;
+  --text: #22304a;
+  --dim: #22304a;
+  --border: #22304a;
+  --accent: #2e7cd6;
+  --on-accent: #fff6e3;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI",
+    "Hiragino Sans", sans-serif;
+  background: #fff6e3;
+  color: #22304a;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+/* 短い画面では結果画面の鳥を省いてボタンを画面内に収める */
+@media (max-height: 720px) {
+  .result-bird { display: none; }
+}
+
+/* 盤面は置き場所の高さにも収める（短い画面・下部バー対策） */
+.board-wrap { container-type: size; }
+.board-fit {
+  width: min(100%, 400px);
+  width: min(100cqw, 400px, calc(100cqh * 5 / 6));
+}
+
+@layer base {
+  button, [role="button"] {
+    min-height: 2.25rem;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button:active { transform: translateY(2px); }
+  button:disabled { cursor: default; }
+  button:disabled:active { transform: none; }
+}
+
+@keyframes hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-38%) scale(0.94, 1.06); }
+  100% { transform: translateY(0) scale(1.06, 0.92); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes diceShake {
+  0% { transform: rotate(-7deg) translateY(0); }
+  50% { transform: rotate(7deg) translateY(-5px); }
+  100% { transform: rotate(-7deg) translateY(0); }
+}
+@keyframes bannerPop {
+  0% { transform: scale(0.6) rotate(-4deg); opacity: 0; }
+  55% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+}
+@keyframes targetPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+@keyframes rankIn {
+  0% { transform: scale(0.2) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+@keyframes confettiFall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(640deg); opacity: 0.9; }
+}
+@keyframes feverFlash {
+  0%, 100% { background-color: #fff6e3; }
+  50% { background-color: #ffc93c; }
+}
+
+.anim-hop { animation: hop 0.12s ease-out; }
+.anim-bob { animation: bob 1.6s ease-in-out infinite; }
+.anim-dice { animation: diceShake 0.18s ease-in-out infinite; }
+.anim-banner { animation: bannerPop 0.28s ease-out both; }
+.anim-target { animation: targetPulse 0.45s ease-in-out infinite; }
+.anim-rank { animation: rankIn 0.55s ease-out both; }
+.anim-fever { animation: feverFlash 0.5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-hop, .anim-bob, .anim-dice, .anim-banner, .anim-target, .anim-rank, .anim-fever {
+    animation: none;
+  }
+}
+
+@keyframes stampIn {
+  0% { transform: scale(1.8) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+@keyframes trapPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.13) rotate(-2deg); }
+}
+@keyframes diceStop {
+  0% { transform: scale(1.18, 0.82); }
+  55% { transform: scale(0.94, 1.08); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes footPop {
+  0% { transform: scale(0.3); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.anim-stamp { animation: stampIn 0.35s ease-out both; }
+.anim-trap { animation: trapPulse 0.32s ease-in-out infinite; }
+.anim-dice-stop { animation: diceStop 0.22s ease-out both; }
+.anim-foot { animation: footPop 0.18s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-stamp, .anim-trap, .anim-dice-stop, .anim-foot { animation: none; }
+}

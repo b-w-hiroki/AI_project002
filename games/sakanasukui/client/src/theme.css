@@ -1,0 +1,105 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* 型紙: 紙色+墨+鳥青、黄は差し色10%以下 / 枠3〜4px / 角丸12px / 文字12・14・17・22・32 */
+:root {
+  color-scheme: light;
+  --water: #cdeaf2;
+  --ink: #1e3442;
+  --paper: #fffbee;
+  --red: #e4572e;
+  --yellow: #f2c230;
+  --bird: #2f7bd1;
+  --bg: var(--ink);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--ink);
+  --border: var(--ink);
+  --accent: var(--red);
+  --on-accent: var(--paper);
+  --radius: 12px;
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI",
+    "Yu Gothic", "Noto Sans JP", sans-serif;
+  font-weight: 700;
+  background: var(--ink);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@layer base {
+  button, [role="button"] {
+    min-height: 2.75rem;
+    font-family: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    /* ダブルタップズームに横取りさせず、即タップ判定にする */
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  button:active {
+    transform: translateY(3px);
+  }
+  button:focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+@keyframes dance {
+  0%, 100% { transform: translateY(0) rotate(-7deg); }
+  50% { transform: translateY(-12px) rotate(7deg); }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes rise-in {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+.anim-bob { animation: bob 2.2s ease-in-out infinite; }
+.anim-dance { animation: dance 0.45s ease-in-out infinite; }
+.anim-pop { animation: pop-in 0.35s ease-out both; }
+.anim-rise { animation: rise-in 0.4s ease-out both; }
+.anim-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+
+/* 低い画面（高さ約600px以下）：開始・結果ボタンを画面内に収めるための縮小 */
+@media (max-height: 660px) {
+  .short-pad { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .short-title { font-size: 32px; }
+  .short-pond { min-height: 84px; margin-top: 0.5rem; }
+  .short-row { margin-top: 0.5rem; }
+  .short-row svg { height: 26px; width: auto; }
+  .short-bird svg { height: 48px; width: 48px; }
+  .short-rank { width: 76px; height: 76px; }
+  .short-rank span { font-size: 32px; }
+  .short-score { font-size: 22px; }
+  .short-btn { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-dance, .anim-pop, .anim-rise, .anim-wiggle {
+    animation: none;
+  }
+  button:active { transform: none; }
+}

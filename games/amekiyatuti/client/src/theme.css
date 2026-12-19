@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* 型紙: 色6色 / 文字5段階 / 角丸1種 / 枠は太く */
+:root {
+  color-scheme: light;
+  --sky: #8fd0e8;
+  --bird: #2563c9;
+  --pink: #f45b69;
+  --yellow: #ffc93c;
+  --cream: #fff6e5;
+  --ink: #21303b;
+  --bg: var(--yellow);
+  --surface: var(--cream);
+  --text: var(--ink);
+  --dim: var(--ink);
+  --border: var(--ink);
+  --accent: var(--pink);
+  --on-accent: var(--cream);
+  --radius: 18px;
+  --space-surface: var(--cream);
+  --space-surface-alt: var(--cream);
+  --space-muted: var(--ink);
+  --space-border: var(--ink);
+  --space-accent: var(--pink);
+}
+
+@layer base {
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro",
+      "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+    background: var(--yellow);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    /* ドラッグ中に引っ張って更新・スクロールが割り込まないようにする */
+    overscroll-behavior: none;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop-in { animation: pop-in 0.45s ease-out both; }
+
+@keyframes fever-blink {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  50% { transform: scale(1.1) rotate(2deg); }
+}
+.fever-blink { animation: fever-blink 0.5s ease-in-out infinite; }
+
+@keyframes count-pulse {
+  0% { transform: scale(1.5); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.count-pulse { animation: count-pulse 0.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .fever-blink, .count-pulse { animation: none; }
+  button:active { transform: none; }
+}

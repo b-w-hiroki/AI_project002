@@ -1,0 +1,2267 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Color Match 協力版</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f2f3f5;
+        --surface: #ffffff;
+        --surface-2: #e8eaee;
+        --ink: #191b1f;
+        --ink-2: #5a6068;
+        --line: #d6d9df;
+        --accent: #e23b30;
+        --good: #2e9e4f;
+        --bad: #d92c2c;
+        --picker-bg: #e9ebef;
+        --chip-shadow: rgba(20, 22, 28, 0.16);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121317;
+          --surface: #1d1f26;
+          --surface-2: #262932;
+          --ink: #f2f3f5;
+          --ink-2: #a7adb8;
+          --line: #353945;
+          --picker-bg: #171920;
+          --chip-shadow: rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+        -webkit-font-smoothing: antialiased;
+        overscroll-behavior: none;
+      }
+      .display { font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif; font-weight: 800; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+      button { font: inherit; font-weight: 700; cursor: pointer; min-height: 2.75rem; touch-action: manipulation; }
+      .hidden { display: none !important; }
+
+      .app { max-width: 640px; margin: 0 auto; padding: 16px 16px max(32px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      /* ---------- スタート画面 ---------- */
+      .color-strip { display: flex; gap: 6px; margin: 6px 0 18px; }
+      .color-strip span { height: 14px; flex: 1; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--chip-shadow); }
+      h1.title { font-size: 34px; line-height: 1.2; margin: 0 0 4px; font-weight: 800; letter-spacing: 0.01em; }
+      h1.title .coop { color: var(--accent); }
+      .trial-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--ink-2); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px 10px; margin-bottom: 12px; }
+      .lead { font-size: 16.5px; line-height: 1.75; margin: 0 0 20px; color: var(--ink); }
+      .lead strong { font-weight: 700; }
+
+      .split-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+      .demo-panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; min-height: 118px; }
+      .demo-panel.picker { background: var(--picker-bg); }
+      .role-tag { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; background: var(--ink); color: var(--bg); border-radius: 4px; padding: 3px 8px; margin-bottom: 10px; }
+      .demo-word { font-size: 34px; font-weight: 800; line-height: 1.1; }
+      .demo-note { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.5; }
+      .demo-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 2px; }
+      .demo-cards span { height: 34px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--chip-shadow); }
+
+      .howto { margin: 0 0 22px; padding: 0; list-style: none; counter-reset: step; }
+      .howto li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.65; }
+      .howto li:last-child { border-bottom: 1px solid var(--line); }
+      .howto .num { counter-increment: step; flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; margin-top: 2px; }
+      .howto .num::before { content: counter(step); }
+
+      .setting-label { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; }
+      .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .seg.cols3 { grid-template-columns: repeat(3, 1fr); }
+      .best-line { text-align: center; font-size: 13.5px; font-weight: 700; color: var(--ink-2); margin-top: 12px; font-variant-numeric: tabular-nums; }
+      .seg button {
+        border: 2px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 10px; padding: 11px 8px; font-weight: 700; font-size: 15.5px; line-height: 1.4;
+      }
+      .seg button small { display: block; font-weight: 600; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+      .seg button[aria-checked="true"] { border-color: var(--ink); background: var(--surface-2); }
+      .seg-note { font-size: 13.5px; color: var(--ink-2); line-height: 1.65; margin: 8px 0 20px; }
+
+      .btn-primary {
+        width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 12px;
+        font-size: 20px; font-weight: 800; padding: 16px; letter-spacing: 0.04em;
+        box-shadow: 0 4px 0 #a8231b;
+      }
+      .btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #a8231b; }
+      .btn-ghost {
+        width: 100%; background: transparent; color: var(--ink); border: 2px solid var(--line);
+        border-radius: 12px; font-size: 16px; font-weight: 700; padding: 13px;
+      }
+
+      .check-block { margin-top: 26px; }
+      .check-block h2 { font-size: 14px; font-weight: 800; margin: 0 0 8px; }
+      .check-block ul { margin: 0; padding: 0; list-style: none; }
+      .check-block li { position: relative; font-size: 13.5px; line-height: 1.65; color: var(--ink-2); padding: 5px 0 5px 26px; }
+      .check-block li::before {
+        content: ""; position: absolute; left: 0; top: 9px; width: 14px; height: 14px;
+        border: 2px solid var(--ink-2); border-radius: 3px;
+      }
+
+      /* ---------- ゲーム画面 ---------- */
+      #screen-game { display: flex; flex-direction: column; height: calc(100dvh - 48px - var(--bottom-padding, 0px)); min-height: 0; }
+      .hud { display: flex; align-items: center; gap: 12px; padding: 2px 0 10px; }
+      .hud-time { flex: 1; }
+      .hud-time .t-label { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.06em; }
+      .hud-time .t-num { font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      .hud-time .t-num.low { color: var(--bad); }
+      .timebar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 5px; }
+      .timebar i { display: block; height: 100%; background: var(--good); border-radius: 99px; transition: width 0.12s linear; }
+      .timebar i.low { background: var(--bad); }
+      .hud-stat { text-align: right; min-width: 64px; }
+      .hud-stat .s-label { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.06em; }
+      .hud-stat .s-num { font-size: 22px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+      .hud-stat .s-num.combo-hot { color: var(--accent); }
+      .hud-btns { display: flex; gap: 6px; }
+      .icon-btn {
+        width: 40px; height: 40px; min-height: 40px; border-radius: 10px; border: 1.5px solid var(--line);
+        background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 800; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+      }
+
+      .board { flex: 1; display: flex; flex-direction: column; gap: 0; position: relative; min-height: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+      .float-msg {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        z-index: 4; pointer-events: none; font-weight: 800; text-align: center;
+        font-size: 30px; color: var(--accent); opacity: 0; white-space: nowrap;
+      }
+      .float-msg.show { animation: floatup 0.9s ease forwards; }
+      .float-msg.milestone { font-size: 42px; }
+      @keyframes floatup { 0% { opacity: 0; transform: translate(-50%, -36%); } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -74%); } }
+      .panel {
+        flex: 1; border-radius: 14px; position: relative; overflow: hidden;
+        display: flex; min-height: 0;
+      }
+      .panel.reader { background: var(--surface); border: 2px solid var(--line); }
+      .panel.picker { background: var(--picker-bg); border: 2px solid var(--line); }
+      .panel-inner { flex: 1; display: flex; flex-direction: column; padding: 14px; width: 100%; }
+      .panel-inner.flipped { transform: rotate(180deg); }
+      .panel.flash-good { border-color: var(--good); }
+      .panel.flash-bad { border-color: var(--bad); }
+
+      .board-divider {
+        text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.14em;
+        color: var(--ink-2); padding: 7px 0;
+      }
+
+      .word-zone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+      .word { font-size: clamp(58px, 17vw, 92px); font-weight: 800; line-height: 1.05; text-align: center; }
+      .word-sub { font-size: 14px; color: var(--ink-2); font-weight: 700; }
+      .q-count { font-size: 12.5px; color: var(--ink-2); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+      .cards { flex: 1; display: grid; gap: 10px; align-content: stretch; }
+      .cards.c4 { grid-template-columns: repeat(2, 1fr); }
+      .cards.c5, .cards.c6 { grid-template-columns: repeat(3, 1fr); }
+      .card {
+        border: none; border-radius: 12px; min-height: 48px; padding: 0;
+        box-shadow: inset 0 0 0 1px var(--chip-shadow), 0 3px 0 var(--chip-shadow);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .card:active { transform: scale(0.97); }
+      .card.hit { outline: 4px solid var(--good); outline-offset: 2px; }
+      .card.missed { opacity: 0.35; }
+      .picker-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+      .picker-sub { font-size: 14px; color: var(--ink-2); font-weight: 700; }
+      .penalty-note { font-size: 12px; font-weight: 800; color: var(--bad); min-height: 1em; }
+
+      .feverbar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin: -2px 0 10px; }
+      .feverbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.12s linear; }
+      .hud-stat .s-num.fever { color: var(--accent); }
+      .word.stroop { background: var(--surface-2); padding: 4px 26px 12px; border-radius: 14px; }
+      .stroop-badge { font-size: 13px; font-weight: 800; color: var(--bad); letter-spacing: 0.04em; }
+
+      .overlay {
+        position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 8px; text-align: center;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        border-radius: 14px; padding: 20px;
+      }
+      .overlay .big { font-size: clamp(40px, 11vw, 60px); font-weight: 800; line-height: 1.15; }
+      .overlay .sub { font-size: 15px; font-weight: 700; color: var(--ink-2); line-height: 1.7; }
+      .overlay .btn-primary { max-width: 280px; margin-top: 10px; }
+
+      @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+      .shake { animation: shake 0.32s ease; }
+      @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+      .pop { animation: pop 0.25s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .shake, .pop, .float-msg.show { animation: none; }
+        .btn-primary:active, .card:active { transform: none; }
+      }
+
+      /* ---------- 結果画面 ---------- */
+      .result-head { text-align: center; padding: 14px 0 4px; }
+      .result-head .r-label { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: var(--ink-2); }
+      .result-score { font-size: 64px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .result-rank { font-size: 19px; font-weight: 800; margin-top: 2px; }
+      .result-comment { font-size: 15px; color: var(--ink-2); line-height: 1.7; margin: 8px auto 0; max-width: 420px; }
+      .result-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 22px 0; }
+      @media (min-width: 560px) { .result-stats { grid-template-columns: repeat(4, 1fr); } }
+      .stat-box { background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 8px; text-align: center; }
+      .stat-box .v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .stat-box .k { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 2px; }
+      .best-badge { display: inline-block; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; border-radius: 999px; padding: 4px 14px; margin-top: 10px; }
+      .result-best { font-size: 13px; font-weight: 700; color: var(--ink-2); margin-top: 8px; font-variant-numeric: tabular-nums; }
+      .confuse-block { margin: 0 0 22px; text-align: left; }
+      .confuse-block h3 { font-size: 14px; font-weight: 800; margin: 0 0 4px; }
+      .confuse-item { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.5; padding: 8px 0; border-top: 1px solid var(--line); }
+      .confuse-item:last-child { border-bottom: 1px solid var(--line); }
+      .confuse-item .chip { width: 22px; height: 22px; border-radius: 6px; flex: 0 0 auto; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.16); }
+      .confuse-item .cnt { margin-left: auto; font-weight: 800; color: var(--bad); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+      .confuse-none { font-size: 14px; color: var(--ink-2); line-height: 1.6; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .players-block { margin: 0 0 22px; text-align: left; }
+      .players-block h3 { font-size: 14px; font-weight: 800; margin: 0 0 8px; }
+      .players-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .player-box { background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+      .player-box .p-name { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+      .player-box .p-line { font-size: 13.5px; line-height: 1.7; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+      .player-box .p-line b { color: var(--ink); font-weight: 800; }
+      .players-note { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin: 8px 0 0; }
+      .result-btns { display: grid; gap: 10px; }
+
+      /* ---------- 監査対応：スタート導線・図解・フォーカス・状態表示 ---------- */
+      button:focus-visible, .card:focus-visible, .settings summary:focus-visible {
+        outline: 3px solid var(--accent); outline-offset: 2px;
+      }
+      .icon-btn { width: 44px; height: 44px; min-height: 44px; font-size: 12px; }
+
+      /* 遊び方ダイアグラム（実画面の上下2分割を再現） */
+      .play-diagram {
+        border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
+        margin-bottom: 14px; background: var(--surface);
+      }
+      .pd-half { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+      .pd-half .role-tag { margin-bottom: 0; flex: 0 0 auto; }
+      .pd-top { background: var(--surface); }
+      .pd-bottom { background: var(--picker-bg); }
+      .pd-word { display: inline-block; font-size: 30px; font-weight: 800; line-height: 1.1; transform: rotate(180deg); }
+      .pd-cap { font-size: 12px; color: var(--ink-2); line-height: 1.5; margin-left: auto; text-align: right; white-space: nowrap; word-break: keep-all; }
+      .pd-voice {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        background: var(--accent); color: #fff; font-size: 14px; font-weight: 800;
+        padding: 8px 12px; letter-spacing: 0.02em;
+      }
+      .pd-cards { display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; }
+      .pd-cards span { height: 32px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--chip-shadow); }
+      .pd-cards span.pd-hit { box-shadow: 0 0 0 3px var(--good); }
+
+      /* スタートボタンは設定をスクロールしても届く位置に固定 */
+      .cta-bar {
+        background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px;
+        padding: 10px; margin-bottom: 20px;
+        box-shadow: 0 6px 18px var(--chip-shadow);
+      }
+      .cta-bar .best-line { margin-top: 8px; }
+
+      /* 設定：語中改行を防ぎ、無効状態を見せる */
+      .seg button { word-break: keep-all; line-break: strict; }
+      .seg.time-seg button small { white-space: nowrap; }
+      .seg button:disabled { opacity: 0.42; cursor: not-allowed; }
+      .seg.is-off { opacity: 0.55; }
+      .setting-label.off { opacity: 0.6; }
+      .mode-off-note {
+        display: inline-block; font-size: 12px; font-weight: 800; color: var(--bad);
+        border: 2px solid var(--bad); border-radius: 999px; padding: 1px 8px; margin-left: 6px;
+        vertical-align: 1px;
+      }
+
+      /* ---------- 作り替え：動くデモ／ピクトグラム手順／コンボ図／結果リング ---------- */
+      /* カラーストリップ＝このゲームで使う色の語彙として名前を併記 */
+      .color-strip { gap: 4px; margin-bottom: 16px; }
+      .color-strip figure { flex: 1; margin: 0; }
+      .color-strip figure i { display: block; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--chip-shadow); }
+      .color-strip figcaption { font-size: 12px; font-weight: 700; color: var(--ink-2); text-align: center; margin-top: 4px; letter-spacing: 0; white-space: nowrap; }
+
+      /* 動くデモ：読み手→声→選び手 を1つの舞台で繰り返し見せる */
+      .demo-stage { border: 2px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 16px; background: var(--surface); }
+      .ds-half { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px; }
+      .ds-picker-half { background: var(--picker-bg); }
+      .ds-person { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 52px; }
+      .ds-person svg { display: block; }
+      .ds-person span { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
+      .ds-word { font-size: 32px; font-weight: 800; line-height: 1.1; transition: opacity 0.18s ease; }
+      .ds-side-note { margin-left: auto; font-size: 12px; color: var(--ink-2); line-height: 1.5; text-align: right; white-space: nowrap; }
+      .ds-voice {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        background: var(--accent); color: #fff; padding: 9px 12px;
+      }
+      .ds-voice .v-bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+      .ds-voice .v-bars i { width: 4px; background: #fff; border-radius: 2px; height: 6px; }
+      .demo-stage.speaking .v-bars i { animation: vbounce 0.5s ease-in-out infinite alternate; }
+      .demo-stage.speaking .v-bars i:nth-child(2) { animation-delay: 0.12s; }
+      .demo-stage.speaking .v-bars i:nth-child(3) { animation-delay: 0.24s; }
+      .demo-stage.speaking .v-bars i:nth-child(4) { animation-delay: 0.06s; }
+      @keyframes vbounce { from { height: 5px; } to { height: 16px; } }
+      .ds-voice-text { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+      .ds-voice .v-arrow { font-size: 13px; font-weight: 800; opacity: 0.85; }
+      .ds-cards { display: grid; grid-template-columns: repeat(4, 46px); gap: 6px; }
+      .ds-cards span { height: 34px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--chip-shadow); transition: transform 0.18s ease, box-shadow 0.18s ease; position: relative; }
+      .ds-cards span.ds-hit { box-shadow: 0 0 0 3px var(--good); transform: scale(1.07); }
+      .ds-cards span.ds-hit::after {
+        content: "正解"; position: absolute; inset: auto 0 -20px; line-height: 1; text-align: center;
+        font-size: 12px; font-weight: 800; color: var(--good);
+      }
+      .ds-foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px 10px; font-size: 13px; color: var(--ink-2); line-height: 1.5; border-top: 1px solid var(--line); }
+      .ds-foot b { color: var(--ink); }
+
+      /* 手順：同じ部品（円＋同太さの線）のピクトグラムで3コマ */
+      .steps { display: grid; gap: 0; margin: 0 0 24px; padding: 0; list-style: none; }
+      .steps li { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+      .steps li:last-child { border-bottom: 1px solid var(--line); }
+      .steps .pic { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; }
+      .steps .st-body { font-size: 15.5px; line-height: 1.7; }
+      .steps .st-head { font-weight: 800; font-size: 16px; display: block; margin-bottom: 2px; }
+      .steps .st-head .st-no { color: var(--accent); margin-right: 6px; }
+
+      /* コンボ図：量は「数」で見せる（丸の数＝コンボ数） */
+      .combo-fig { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px 12px; margin-bottom: 24px; }
+      .combo-fig h2 { font-size: 14px; font-weight: 800; margin: 0 0 10px; }
+      .combo-chain { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; overflow: hidden; }
+      .combo-chain .dot { width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%; border: 2px solid var(--line); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; color: var(--ink-2); background: var(--surface); }
+      .combo-chain .dot.hot { border-color: var(--accent); color: var(--accent); }
+      .combo-chain .dot.fever { background: var(--accent); border-color: var(--accent); color: #fff; width: auto; border-radius: 999px; padding: 0 10px; font-size: 12px; letter-spacing: 0.04em; }
+      .combo-chain .arr { color: var(--ink-2); font-weight: 800; flex: 0 0 auto; }
+      .combo-fig p { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; margin: 10px 0 2px; }
+
+      /* コツ：チェック枠をやめ、ピクトグラム付きの行に */
+      .tips { margin-top: 24px; }
+      .tips h2 { font-size: 14px; font-weight: 800; margin: 0 0 4px; }
+      .tips ul { margin: 0; padding: 0; list-style: none; }
+      .tips li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.7; color: var(--ink); }
+      .tips li:last-child { border-bottom: 1px solid var(--line); }
+      .tips .pic { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 10px; background: var(--surface); border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; }
+
+      /* 設定ボタン内の視覚キュー（カード枚数・時間の長さ） */
+      .mini-cards { display: inline-flex; gap: 3px; vertical-align: -3px; margin-right: 6px; }
+      .mini-cards i { width: 11px; height: 15px; border-radius: 2px; border: 2px solid currentColor; opacity: 0.55; display: inline-block; }
+      .time-bar-mini { display: block; height: 5px; border-radius: 99px; background: var(--surface-2); margin-top: 6px; overflow: hidden; }
+      .time-bar-mini i { display: block; height: 100%; background: var(--ink-2); border-radius: 99px; }
+
+      /* ゲーム画面：仕切りを声の波形に */
+      .board-divider { display: flex; align-items: center; justify-content: center; gap: 8px; }
+      .board-divider .v-bars { display: flex; align-items: flex-end; gap: 3px; height: 14px; }
+      .board-divider .v-bars i { width: 4px; height: 6px; background: var(--ink-2); border-radius: 2px; }
+      .board.playing .v-bars i { animation: vbounce 0.5s ease-in-out infinite alternate; }
+      .board.playing .v-bars i:nth-child(2) { animation-delay: 0.12s; }
+      .board.playing .v-bars i:nth-child(3) { animation-delay: 0.24s; }
+      .board.playing .v-bars i:nth-child(4) { animation-delay: 0.06s; }
+      .panel.fever-on { border-color: var(--accent); }
+
+      /* 結果：正解率リング＋コンボの丸（数は丸の数で見せる） */
+      .result-visual { display: flex; align-items: center; justify-content: center; gap: 20px; margin: 16px 0 4px; }
+      .acc-ring { position: relative; width: 104px; height: 104px; flex: 0 0 auto; }
+      .acc-ring svg { transform: rotate(-90deg); display: block; }
+      .acc-ring .ring-bg { stroke: var(--surface-2); }
+      .acc-ring .ring-fg { stroke: var(--good); transition: stroke-dashoffset 0.8s ease; }
+      .acc-ring .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .acc-ring .ring-num { font-size: 24px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      .acc-ring .ring-cap { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 3px; }
+      .combo-dots-box { text-align: left; }
+      .combo-dots-box .cd-cap { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+      .combo-dots { display: flex; flex-wrap: wrap; gap: 4px; max-width: 168px; }
+      .combo-dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--accent); display: block; }
+      .combo-dots .cd-more { font-size: 12px; font-weight: 800; color: var(--accent); align-self: center; }
+
+      /* 観客予想モード：スタートの切替／説明図／観客席の帯／結果 */
+      .aud-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .aud-toggle .at-label { font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+      .aud-toggle .at-label small { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+      .aud-toggle-btns { display: flex; flex: 0 0 auto; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; }
+      .aud-toggle-btns button { min-height: 40px; padding: 6px 18px; border: none; background: var(--surface); color: var(--ink-2); font-weight: 800; font-size: 14.5px; }
+      .aud-toggle-btns button[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+      .aud-fig { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px 12px; margin-bottom: 24px; }
+      .aud-fig h2 { font-size: 14px; font-weight: 800; margin: 0 0 6px; }
+      .aud-fig p { font-size: 13.5px; color: var(--ink-2); line-height: 1.65; margin: 8px 0 2px; }
+      .aud-example { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+      .aud-bar {
+        position: relative; overflow: hidden; flex: 0 0 auto; margin-top: 10px;
+        background: var(--surface); border: 2px solid var(--ink); border-radius: 14px; padding: 9px 12px 11px;
+      }
+      .aud-bar.aud-hit { border-color: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 35%, transparent); }
+      .aud-bar.aud-miss { border-color: var(--bad); }
+      .aud-head { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+      .aud-tag { flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; background: var(--accent); color: #fff; border-radius: 4px; padding: 3px 8px; }
+      .aud-status { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--ink-2); line-height: 1.4; }
+      .aud-score { flex: 0 0 auto; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .aud-chips { display: grid; gap: 6px; }
+      .aud-chips.c4 { grid-template-columns: repeat(4, 1fr); }
+      .aud-chips.c5, .aud-chips.c6 { grid-template-columns: repeat(3, 1fr); }
+      @media (min-width: 560px) {
+        .aud-chips.c5 { grid-template-columns: repeat(5, 1fr); }
+        .aud-chips.c6 { grid-template-columns: repeat(6, 1fr); }
+      }
+      .aud-chip:disabled:not(.reveal-good):not(.reveal-bad):not(.picked) { opacity: 0.55; }
+      .aud-chip {
+        min-height: 48px; padding: 6px 2px 7px; border: 2px solid var(--line); border-radius: 10px;
+        background: var(--surface-2); color: var(--ink);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .aud-chip i { display: block; width: calc(100% - 8px); height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.16); }
+      .aud-chip span { font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap; }
+      .aud-chip:active { transform: scale(0.96); }
+      .aud-chip.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+      .aud-chip.reveal-good { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
+      .aud-chip.reveal-bad { border-color: var(--bad); opacity: 0.75; }
+      .aud-chip:disabled { cursor: default; }
+      .aud-chip.dim { opacity: 0.42; }
+      .confetti { position: absolute; top: -12px; width: 7px; height: 10px; border-radius: 2px; pointer-events: none; z-index: 3; }
+      .aud-result { margin: 0 0 22px; text-align: left; }
+      .aud-result h3 { font-size: 14px; font-weight: 800; margin: 0 0 8px; }
+      .aud-result-box { display: flex; align-items: center; gap: 18px; background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; padding: 14px 16px; }
+      .aud-result-box .ar-score { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      .aud-result-box .ar-score small { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+      .aud-result-box .ar-title { font-size: 16px; font-weight: 800; }
+      .aud-result-box .ar-line { font-size: 13px; color: var(--ink-2); line-height: 1.65; margin-top: 3px; font-variant-numeric: tabular-nums; }
+      @media (max-width: 560px) {
+        .aud-bar { padding: 8px 10px 10px; margin-top: 8px; }
+        .aud-chip { min-height: 46px; }
+        .aud-chip span { font-size: 12px; }
+        .aud-status { font-size: 12px; }
+        .aud-score { font-size: 13.5px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .demo-stage.speaking .v-bars i, .board.playing .v-bars i { animation: none; height: 10px; }
+        .acc-ring .ring-fg { transition: none; }
+        .ds-cards span, .ds-word { transition: none; }
+      }
+
+      @media (max-width: 560px) {
+        .app { padding: 12px 14px max(28px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+        #screen-game { height: calc(100dvh - 40px - var(--bottom-padding, 0px)); }
+        h1.title { font-size: 28px; }
+        .lead { font-size: 15.5px; line-height: 1.7; margin-bottom: 14px; }
+        .color-strip { margin-bottom: 12px; }
+        .color-strip span { height: 10px; }
+        .pd-half { padding: 10px 12px; gap: 10px; }
+        .pd-word { font-size: 26px; }
+        .pd-cards { grid-template-columns: repeat(4, 36px); }
+        .pd-cards span { height: 28px; }
+        .pd-cap { font-size: 12px; }
+        .howto li { padding: 7px 0; font-size: 14.5px; }
+        /* 3列・2列が窮屈な設定はスマホでは1列の行にし、補足を右へ回す */
+        .seg.diff-seg, .seg.play-seg, .seg.mode-seg { grid-template-columns: 1fr; }
+        .seg.diff-seg button, .seg.play-seg button, .seg.mode-seg button {
+          display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+          text-align: left; padding: 10px 12px; font-size: 14px;
+          word-break: normal; min-width: 0;
+        }
+        .seg.diff-seg button small, .seg.play-seg button small, .seg.mode-seg button small {
+          margin-top: 0; text-align: right; flex: 0 1 auto; min-width: 0; word-break: normal;
+        }
+        .seg.time-seg button { padding: 9px 4px; font-size: 13.5px; }
+        .seg.time-seg button small { font-size: 12px; }
+        .ds-half { padding: 10px 12px; gap: 10px; min-height: 58px; }
+        .ds-word { font-size: 27px; }
+        .ds-cards { grid-template-columns: repeat(4, 38px); }
+        .ds-cards span { height: 30px; }
+        .ds-person { flex-basis: 44px; }
+        .color-strip figcaption { font-size: 12px; }
+        .combo-chain { flex-wrap: wrap; row-gap: 6px; }
+        .combo-chain .dot { width: 19px; height: 19px; font-size: 12px; }
+        .steps .pic { flex-basis: 48px; width: 48px; height: 48px; }
+        .result-visual { gap: 14px; }
+      }
+    
+      /* ---------- ヒキの作り替え：鳥2羽・大きな単語・設定は後ろ ---------- */
+      :root { --line-strong: #b9bfca; --r: 16px; }
+      @media (prefers-color-scheme: dark) { :root { --line-strong: #454b5c; } }
+      .app { max-width: 680px; }
+      .hero-strip { display: flex; gap: 4px; margin: 2px 0 20px; }
+      .hero-strip span { flex: 1; height: 16px; border-radius: 4px; }
+      .hero-head { margin-bottom: 18px; }
+      .trial-tag { background: var(--ink); color: var(--bg); border: none; font-size: 12.5px; padding: 4px 12px; margin-bottom: 10px; }
+      h1.title { font-size: clamp(46px, 12.5vw, 68px); line-height: 1.04; letter-spacing: -0.01em; margin: 0 0 10px; }
+      .catch { font-size: clamp(19px, 5.2vw, 25px); font-weight: 800; line-height: 1.45; margin: 0; }
+      .catch br { display: none; }
+      @media (max-width: 420px) { .catch br { display: inline; } }
+
+      .demo-stage { border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 7px 0 var(--ink); margin-bottom: 22px; position: relative; }
+      .ds-half { min-height: 118px; padding: 14px 16px; gap: 14px; }
+      .ds-person { flex: 0 0 92px; gap: 2px; }
+      .ds-person span { font-size: 13px; }
+      .bird { width: 92px; height: auto; display: block; overflow: visible; }
+      .bird-picker { transform: scaleX(-1); }
+      .bird-all { transform-origin: 50% 92%; animation: birdbob 1.7s ease-in-out infinite alternate; }
+      .bird-picker .bird-all { animation-delay: 0.45s; }
+      @keyframes birdbob { from { transform: translateY(0) rotate(-1.2deg); } to { transform: translateY(-5px) rotate(1.2deg); } }
+      .demo-stage.speaking .bird-reader .beak-low { transform: rotate(20deg); }
+      .beak-low { transform-origin: 108px 42px; transition: transform 0.15s ease; }
+      .demo-stage.hit .bird-picker .bird-all { animation: birdhop 0.55s ease; }
+      @keyframes birdhop { 0% { transform: translateY(0); } 35% { transform: translateY(-16px) rotate(-4deg); } 70% { transform: translateY(0); } 85% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+      .ds-word { font-size: clamp(40px, 11vw, 58px); letter-spacing: 0.01em; text-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 16%, transparent); }
+      .ds-word.pop-in { animation: wordpop 0.38s ease; }
+      @keyframes wordpop { 0% { transform: scale(0.72) rotate(-3deg); opacity: 0; } 60% { transform: scale(1.08) rotate(1deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+      .ds-side-note { font-size: 12.5px; font-weight: 700; }
+      .ds-voice { padding: 11px 12px; }
+      .ds-voice-text { font-size: 19px; }
+      .ds-cards { flex: 1; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 380px; }
+      .ds-cards span { height: 62px; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.16), 0 4px 0 rgba(20,22,28,0.22); }
+      .ds-cards span.ds-hit { box-shadow: 0 0 0 4px var(--good), 0 4px 0 rgba(20,22,28,0.22); transform: translateY(-4px) scale(1.04); }
+      .ds-cards span.ds-hit::after { inset: auto auto -13px 50%; transform: translateX(-50%); background: var(--good); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+      .ds-aud { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px; border-top: 3px solid var(--ink); background: var(--surface); }
+      .ds-aud-tag { flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; background: var(--accent); color: #fff; border-radius: 5px; padding: 4px 9px; }
+      .ds-aud-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; }
+      .ds-aud-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 2px solid var(--line-strong); border-radius: 10px; padding: 6px 2px 5px; background: var(--surface-2); transition: transform 0.18s ease, border-color 0.18s ease; }
+      .ds-aud-chip i { display: block; width: calc(100% - 6px); height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.14); }
+      .ds-aud-chip span { font-size: 12px; font-weight: 800; line-height: 1; white-space: nowrap; }
+      .ds-aud-chip.ds-aud-hit { border-color: var(--good); box-shadow: 0 0 0 3px var(--good); transform: translateY(-3px); }
+      .ds-stamp { position: absolute; right: 12px; top: -16px; background: #f5c518; color: #1c1e24; border: 3px solid #1c1e24; border-radius: 10px; padding: 5px 12px; font-size: 15px; font-weight: 800; transform: rotate(-6deg) scale(0); opacity: 0; pointer-events: none; z-index: 3; }
+      .demo-stage.hit .ds-stamp { animation: stampin 0.4s cubic-bezier(.2,1.6,.4,1) forwards; }
+      @keyframes stampin { 0% { transform: rotate(-14deg) scale(1.9); opacity: 0; } 100% { transform: rotate(-6deg) scale(1); opacity: 1; } }
+      .burst-dot { position: absolute; width: 8px; height: 11px; border-radius: 2px; pointer-events: none; z-index: 4; }
+
+      .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; list-style: none; margin: 0 0 20px; padding: 0; }
+      .steps3 li { background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--r); padding: 12px 10px 11px; text-align: center; }
+      .steps3 .s3-no { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0 auto 7px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 15px; font-weight: 800; }
+      .steps3 b { display: block; font-size: 15.5px; line-height: 1.3; }
+      .steps3 small { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-top: 3px; line-height: 1.45; }
+
+      .cta-bar { border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: 12px; }
+      .btn-primary { border: 3px solid var(--ink); border-radius: 14px; font-size: 23px; padding: 18px; box-shadow: 0 5px 0 var(--ink); }
+      .btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+      .btn-ghost { border: 2px solid var(--line-strong); border-radius: 14px; }
+
+      .settings { background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--r); margin-bottom: 20px; }
+      .settings summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px; cursor: pointer; list-style: none; min-height: 44px; }
+      .settings summary::-webkit-details-marker { display: none; }
+      .settings .set-title { font-size: 16px; font-weight: 800; flex: 0 0 auto; }
+      .settings .set-title::after { content: " ＋"; color: var(--accent); font-weight: 800; }
+      .settings[open ] .set-title::after { content: " −"; }
+      .settings .set-summary { font-size: 12.5px; font-weight: 700; color: var(--ink-2); text-align: right; line-height: 1.5; }
+      .settings-body { padding: 2px 16px 16px; }
+      .seg button { border: 2px solid var(--line-strong); border-radius: 12px; }
+      .seg button[aria-checked="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+      .seg button[aria-checked="true"] small { color: inherit; opacity: 0.78; }
+      .seg button[aria-checked="true"] .time-bar-mini { background: color-mix(in srgb, var(--bg) 30%, transparent); }
+      .seg button[aria-checked="true"] .time-bar-mini i { background: var(--bg); }
+      .aud-toggle-btns { border-color: var(--line-strong); }
+      .combo-fig { border: 2px solid var(--line-strong); border-radius: var(--r); }
+      .combo-chain .dot { border-width: 2px; border-color: var(--line-strong); }
+
+      /* ゲーム画面：枠は太く、単語は大きく */
+      .panel { border-radius: 20px; }
+      .panel.reader, .panel.picker { border: 3px solid var(--ink); }
+      .panel.fever-on { border-color: var(--accent); }
+      .card { border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.16), 0 4px 0 rgba(20,22,28,0.25); }
+      .word { font-size: clamp(48px, min(19vw, 24dvh), 104px); text-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+      .float-msg { font-size: 36px; text-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 18%, transparent); }
+      .float-msg.milestone { font-size: 50px; }
+      .icon-btn { border: 2px solid var(--line-strong); border-radius: 12px; }
+
+      /* 結果画面：感情の着地 */
+      .result-head { position: relative; overflow: hidden; padding: 10px 0 6px; }
+      .result-birds { display: flex; justify-content: center; gap: 6px; margin-bottom: 2px; }
+      .result-birds .bird { width: 84px; }
+      .result-score { font-size: clamp(76px, 22vw, 104px); line-height: 1.02; text-shadow: 5px 5px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+      .result-rank { font-size: clamp(27px, 7.5vw, 36px); line-height: 1.25; }
+      .next-goal { display: inline-block; background: #f5c518; color: #1c1e24; border: 3px solid #1c1e24; border-radius: 999px; padding: 8px 20px; font-size: 17px; font-weight: 800; margin-top: 14px; box-shadow: 0 4px 0 #1c1e24; transform: rotate(-1.5deg); }
+      .best-badge { border: 3px solid var(--ink); font-size: 15px; padding: 6px 18px; box-shadow: 0 4px 0 var(--ink); transform: rotate(-2deg); }
+      .stat-box, .player-box { border: 2px solid var(--line-strong); border-radius: var(--r); }
+      .aud-result-box { border: 3px solid var(--ink); border-radius: var(--r); box-shadow: 0 5px 0 var(--ink); }
+      .confuse-item, .confuse-none { border-top: 2px solid var(--line-strong); }
+      .confuse-item:last-child, .confuse-none { border-bottom: 2px solid var(--line-strong); }
+
+      @media (max-width: 560px) {
+        h1.title { font-size: clamp(44px, 13vw, 56px); }
+        .ds-half { min-height: 104px; padding: 12px; gap: 10px; }
+        .ds-person { flex-basis: 76px; }
+        .bird { width: 76px; }
+        .ds-word { font-size: clamp(36px, 11.5vw, 46px); }
+        .ds-cards span { height: 54px; }
+        .ds-side-note { display: none; }
+        .ds-aud { padding: 11px 10px 12px; gap: 8px; }
+        .ds-stamp { font-size: 13.5px; right: 8px; }
+        .steps3 b { font-size: 14.5px; }
+        .result-birds .bird { width: 72px; }
+      }
+      @media (max-width: 400px) {
+        .hud { gap: 8px; }
+        .hud-stat { min-width: 46px; }
+        .hud-time .t-num { font-size: 22px; }
+        .hud-stat .s-num { font-size: 19px; }
+        .icon-btn { width: 40px; }
+      }
+      @media (max-height: 600px) {
+        .hud { padding-bottom: 6px; }
+        .hud-time .t-num { font-size: 20px; }
+        .hud-stat .s-num { font-size: 18px; }
+        .panel-inner { padding: 8px 10px; }
+        .word { font-size: clamp(38px, min(15vw, 17dvh), 64px); }
+        .word-sub { font-size: 12px; }
+        .q-count { font-size: 11px; }
+        .cards { gap: 6px; }
+        .card { min-height: 38px; }
+        .picker-foot { margin-top: 6px; }
+        .picker-sub { font-size: 12px; }
+        .board-divider { padding: 3px 0; }
+        .aud-bar { padding: 6px 8px 8px; margin-top: 6px; }
+        .aud-head { margin-bottom: 5px; }
+        .aud-chip { min-height: 40px; }
+        .overlay .big { font-size: 36px; }
+      }
+      /* ---------- 仕様書 ---------- */
+      .spec { background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--r); padding: 18px 16px 8px; margin-bottom: 20px; }
+      .spec > h2 { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
+      .spec h3 { font-size: 14px; font-weight: 800; margin: 18px 0 6px; }
+      .spec dl { margin: 0; }
+      .spec .row { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.6; }
+      .spec dt { font-weight: 800; }
+      .spec dd { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+      .spec dd b { color: var(--ink); font-weight: 800; }
+      .spec .colors { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 8px 0 10px; border-top: 1px solid var(--line); }
+      .spec .colors span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; }
+      .spec .colors i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--chip-shadow); }
+      @media (max-width: 560px) {
+        .spec .row { grid-template-columns: 88px 1fr; gap: 10px; }
+      }
+
+      /* ---------- 操作性：到達性・誤爆防止 ---------- */
+      .hero-strip, .demo-stage, .result-birds, .float-msg, .burst-dot, .confetti { pointer-events: none; }
+      .card, .aud-chip { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+      .cta-bar {
+        position: sticky; z-index: 6;
+        bottom: max(12px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .result-btns {
+        position: sticky; z-index: 6;
+        bottom: max(12px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        background: var(--bg); padding: 10px 0 2px;
+      }
+      @media (max-height: 640px) {
+        .app { padding-top: 10px; }
+        .hero-strip { margin-bottom: 10px; }
+        .hero-head { margin-bottom: 10px; }
+        h1.title { font-size: 40px; }
+        .demo-stage { margin-bottom: 12px; }
+        .ds-half { min-height: 78px; padding: 8px 12px; }
+        .ds-person { flex-basis: 64px; }
+        .bird { width: 60px; }
+        .ds-word { font-size: 36px; }
+        .ds-cards span { height: 42px; }
+        .ds-voice { padding: 7px 12px; }
+        .ds-aud { padding: 8px 12px 10px; }
+        #screen-game { height: calc(100dvh - 42px - var(--bottom-padding, 0px)); }
+        .hud { padding-bottom: 6px; }
+        .board-divider { padding: 3px 0; }
+        .panel-inner { padding: 8px 10px; }
+        .word { font-size: clamp(36px, min(15vw, 16dvh), 60px); }
+        .cards { gap: 6px; }
+        .card { min-height: 36px; }
+        .aud-bar { margin-top: 6px; padding: 6px 8px 8px; }
+        .aud-head { margin-bottom: 5px; }
+        .aud-chip { min-height: 40px; }
+        .result-score { font-size: 64px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bird-all, .demo-stage.hit .bird-picker .bird-all, .ds-word.pop-in, .demo-stage.hit .ds-stamp { animation: none; }
+        .demo-stage.hit .ds-stamp { transform: rotate(-6deg) scale(1); opacity: 1; }
+        .beak-low, .ds-aud-chip { transition: none; }
+      }
+
+      /* ---------- 全滅ハート／WAVE／軌跡／挑戦状 ---------- */
+      .catch { margin-top: 2px; }
+      .catch b { color: var(--accent); }
+      .board-divider { justify-content: space-between; gap: 8px; min-height: 36px; padding: 6px 2px; }
+      .wave-badge { flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+      .wave-badge.w2 { background: #7d3fb3; color: #fff; }
+      .wave-badge.w3 { background: var(--accent); color: #fff; }
+      .trail { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; overflow: hidden; }
+      .trail i, .result-trail i, .aud-trail i { position: relative; flex: 0 0 auto; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(20,22,28,0.18); }
+      .trail i { width: 12px; height: 12px; }
+      .trail i.miss, .result-trail i.miss, .aud-trail i.miss { box-shadow: 0 0 0 2px var(--ink); }
+      .trail i.miss::after, .result-trail i.miss::after, .aud-trail i.miss::after {
+        content: "×"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: #fff; font-weight: 800; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+      }
+      .trail i.miss::after { font-size: 11px; }
+      .trail-empty { font-size: 12px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.08em; }
+      .hearts { flex: 0 0 auto; display: flex; gap: 2px; font-size: 23px; line-height: 1; color: var(--accent); }
+      .hearts .heart { display: inline-block; transition: opacity 0.2s ease, transform 0.2s ease; }
+      .hearts .heart.lost { opacity: 0.16; transform: scale(0.82); }
+      .hearts.practice { opacity: 0.35; }
+      .hearts .heart.crack { animation: heartcrack 0.55s ease; }
+      @keyframes heartcrack { 0% { transform: scale(1.7) rotate(-14deg); } 45% { transform: scale(0.7) rotate(10deg); } 100% { transform: scale(0.82) rotate(0); } }
+      .card { transition: transform 0.08s ease; }
+      .card.hit { transform: scale(1.035); }
+      .hit-burst { position: absolute; width: 9px; height: 9px; border-radius: 50%; pointer-events: none; z-index: 4; }
+      .float-msg.milestone { font-size: clamp(32px, 9.5vw, 50px); }
+      .spec > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; min-height: 44px; }
+      .spec > summary::-webkit-details-marker { display: none; }
+      .spec > summary .spec-title { font-size: 20px; font-weight: 800; }
+      .spec > summary .spec-title::after { content: " ＋"; color: var(--accent); }
+      .spec[open ] > summary .spec-title::after { content: " −"; }
+      .spec > summary small { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+      .wipe-stamp { display: inline-block; background: var(--ink); color: var(--bg); border: 3px solid var(--accent); border-radius: 12px; padding: 6px 22px; font-size: 30px; font-weight: 800; letter-spacing: 0.14em; transform: rotate(-4deg); margin: 4px 0 10px; box-shadow: 0 5px 0 var(--accent); }
+      .trail-block { margin: 0 0 22px; text-align: left; }
+      .trail-block h3 { font-size: 14px; font-weight: 800; margin: 0 0 8px; }
+      .trail-box { background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--r); padding: 14px 16px; }
+      .result-trail { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+      .result-trail i { width: 20px; height: 20px; }
+      .result-trail i.miss::after { font-size: 17px; }
+      .aud-trail-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+      .aud-trail-row .at-tag { flex: 0 0 auto; font-size: 12px; font-weight: 800; background: var(--accent); color: #fff; border-radius: 4px; padding: 3px 8px; }
+      .aud-trail { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+      .aud-trail i { width: 17px; height: 17px; }
+      .aud-trail i.hit { box-shadow: 0 0 0 3px var(--good); }
+      .aud-trail i.miss::after { font-size: 14px; }
+      .trail-none { font-size: 13.5px; color: var(--ink-2); }
+      @media (prefers-reduced-motion: reduce) {
+        .hearts .heart.crack { animation: none; }
+        .card, .hearts .heart { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+
+      <!-- スタート画面 -->
+      <section id="screen-start">
+        <div class="hero-strip" aria-hidden="true">
+          <span style="background:#e23b30"></span><span style="background:#f07d1a"></span><span style="background:#f5c518"></span><span style="background:#37a24b"></span><span style="background:#56bde8"></span><span style="background:#2563eb"></span><span style="background:#7d3fb3"></span><span style="background:#ef6aa5"></span>
+        </div>
+        <div class="hero-head">
+          <span class="trial-tag">1台で2人プレイ</span>
+          <h1 class="title display">Color Match<br /><span class="coop">協力版</span></h1>
+          <p class="catch display">2人で1つの答え。<br /><b>1回のミスで全滅。</b></p>
+        </div>
+
+        <!-- 見せ場：読み手の鳥→声→選び手の鳥→観客の的中までを繰り返す -->
+        <div class="demo-stage" id="demo-stage" role="img" aria-label="遊び方のデモ：読み手が単語を声に出し、選び手が聞こえた色のカードをタップし、観客も色を予想して的中します">
+          <div class="ds-half ds-reader-half">
+            <div class="ds-person" aria-hidden="true"><svg class="bird bird-reader" viewBox="0 -4 126 118" aria-hidden="true"><g class="bird-all">
+              <path d="M32 64 L6 50 L15 74 L4 84 L34 88 Z" fill="#b92c22"/>
+              <ellipse cx="58" cy="64" rx="37" ry="33" fill="#e23b30"/>
+              <ellipse cx="67" cy="75" rx="20" ry="18" fill="#ffe9e2"/>
+              <path d="M36 56 Q58 45 67 65 Q52 83 35 74 Q30 63 36 56Z" fill="#b92c22"/>
+              <circle cx="87" cy="36" r="26" fill="#e23b30"/>
+              <path d="M73 15 Q68 2 57 0 Q68 9 67 17Z" fill="#b92c22"/>
+              <path d="M83 12 Q85 0 97 -2 Q91 9 93 16Z" fill="#b92c22"/>
+              <polygon points="108,29 126,37 108,42" fill="#f07d1a"/>
+              <polygon class="beak-low" points="108,42 122,45 106,51" fill="#d96a12"/>
+              <circle cx="93" cy="32" r="4.6" fill="#1c1e24"/><circle cx="94.6" cy="30.4" r="1.6" fill="#fff"/>
+              <circle cx="84" cy="45" r="6.5" fill="#ef6aa5" opacity="0.55"/>
+              <path d="M47 95v10M39 107h16M70 95v10M62 107h16" stroke="#1c1e24" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </g></svg><span>読み手</span></div>
+            <span class="ds-word display" id="demo-word">みずいろ</span>
+            <span class="ds-side-note" aria-hidden="true">単語だけ<br />見える</span>
+          </div>
+          <div class="ds-voice" aria-hidden="true">
+            <span class="v-bars"><i></i><i></i><i></i><i></i></span>
+            <span class="ds-voice-text" id="demo-voice">「みずいろ！」</span>
+            <span class="v-arrow">↓ 声が橋渡し</span>
+          </div>
+          <div class="ds-half ds-picker-half">
+            <span class="ds-cards" id="demo-cards" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            <div class="ds-person" aria-hidden="true"><svg class="bird bird-picker" viewBox="0 -4 126 118" aria-hidden="true"><g class="bird-all">
+              <path d="M32 64 L6 50 L15 74 L4 84 L34 88 Z" fill="#1a49b8"/>
+              <ellipse cx="58" cy="64" rx="37" ry="33" fill="#2563eb"/>
+              <ellipse cx="67" cy="75" rx="20" ry="18" fill="#e2ecff"/>
+              <path d="M36 56 Q58 45 67 65 Q52 83 35 74 Q30 63 36 56Z" fill="#1a49b8"/>
+              <circle cx="87" cy="36" r="26" fill="#2563eb"/>
+              <path d="M73 15 Q68 2 57 0 Q68 9 67 17Z" fill="#1a49b8"/>
+              <path d="M83 12 Q85 0 97 -2 Q91 9 93 16Z" fill="#1a49b8"/>
+              <polygon points="108,29 126,37 108,42" fill="#f07d1a"/>
+              <polygon class="beak-low" points="108,42 122,45 106,51" fill="#d96a12"/>
+              <circle cx="93" cy="32" r="4.6" fill="#1c1e24"/><circle cx="94.6" cy="30.4" r="1.6" fill="#fff"/>
+              <circle cx="84" cy="45" r="6.5" fill="#ef6aa5" opacity="0.55"/>
+              <path d="M47 95v10M39 107h16M70 95v10M62 107h16" stroke="#1c1e24" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </g></svg><span>選び手</span></div>
+          </div>
+          <div class="ds-aud" aria-hidden="true">
+            <span class="ds-aud-tag">観客席</span>
+            <span class="ds-aud-chips" id="demo-aud-chips"></span>
+            <span class="ds-stamp display" id="demo-stamp">観客も的中！+100</span>
+          </div>
+        </div>
+
+        <div class="cta-bar">
+          <button type="button" class="btn-primary display" id="btn-start">ゲームスタート</button>
+          <div class="best-line hidden" id="start-best"></div>
+        </div>
+
+        <ol class="steps3" aria-label="遊び方">
+          <li><span class="s3-no display">1</span><b>読む</b><small>単語を声に出す</small></li>
+          <li><span class="s3-no display">2</span><b>聞いてタップ</b><small>聞こえた色を選ぶ</small></li>
+          <li><span class="s3-no display">3</span><b>10問で交代</b><small>役割が入れ替わる</small></li>
+        </ol>
+
+        <details class="settings" id="settings-box">
+          <summary><span class="set-title">設定を変える</span><span class="set-summary" id="setting-summary">60秒・ふつう・スコアアタック・向かい合って</span></summary>
+          <div class="settings-body">
+            <div class="aud-toggle">
+              <span class="at-label">観客予想モード<small>挑戦状：5連続的中で+500点</small></span>
+              <span class="aud-toggle-btns" role="radiogroup" aria-label="観客予想モード">
+                <button type="button" id="aud-off" role="radio" aria-checked="false">なし</button>
+                <button type="button" id="aud-on" role="radio" aria-checked="true">あり</button>
+              </span>
+            </div>
+
+            <div class="setting-label" id="time-label">制限時間 <span class="mode-off-note hidden" id="time-off-note">れんしゅうでは使いません</span></div>
+            <div class="seg cols3 time-seg" id="time-seg" role="radiogroup" aria-label="制限時間" style="margin-bottom:18px;">
+              <button type="button" id="time-30" role="radio" aria-checked="false">30秒<span class="time-bar-mini" aria-hidden="true"><i style="width:33%"></i></span></button>
+              <button type="button" id="time-60" role="radio" aria-checked="true">60秒<span class="time-bar-mini" aria-hidden="true"><i style="width:66%"></i></span></button>
+              <button type="button" id="time-90" role="radio" aria-checked="false">90秒<span class="time-bar-mini" aria-hidden="true"><i style="width:100%"></i></span></button>
+            </div>
+
+            <div class="setting-label">むずかしさ</div>
+            <div class="seg cols3 diff-seg" role="radiogroup" aria-label="むずかしさ" style="margin-bottom:18px;">
+              <button type="button" id="diff-easy" role="radio" aria-checked="false"><span><span class="mini-cards" aria-hidden="true"><i></i><i></i><i></i><i></i></span>やさしい</span><small>ミス3回まで</small></button>
+              <button type="button" id="diff-normal" role="radio" aria-checked="true"><span><span class="mini-cards" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>ふつう</span><small>1ミスで全滅</small></button>
+              <button type="button" id="diff-hard" role="radio" aria-checked="false"><span><span class="mini-cards" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>チャレンジ</span><small>1ミスで全滅・得点1.5倍</small></button>
+            </div>
+
+            <div class="setting-label">あそび方</div>
+            <div class="seg play-seg" role="radiogroup" aria-label="あそび方" style="margin-bottom:18px;">
+              <button type="button" id="play-score" role="radio" aria-checked="true">スコアアタック<small>制限時間内に得点</small></button>
+              <button type="button" id="play-practice" role="radio" aria-checked="false">れんしゅう<small>時間なし・15問</small></button>
+            </div>
+
+            <div class="setting-label">画面の向き</div>
+            <div class="seg mode-seg" role="radiogroup" aria-label="画面の向き">
+              <button type="button" id="mode-face" role="radio" aria-checked="true">向かい合って2人<small>上画面が逆さま</small></button>
+              <button type="button" id="mode-same" role="radio" aria-checked="false">同じ向きで2人<small>横に並ぶ</small></button>
+            </div>
+          </div>
+        </details>
+
+        <details class="spec">
+          <summary><span class="spec-title">仕様</span><small>数値・判定</small></summary>
+
+          <h3>基本</h3>
+          <dl>
+            <div class="row"><dt>人数</dt><dd><b>2人</b>（観客予想ありで3人目から参加）</dd></div>
+            <div class="row"><dt>画面</dt><dd>上下2分割。読み手は色名のみ、選び手は色カードのみ</dd></div>
+            <div class="row"><dt>進行</dt><dd>読み手が声に出す → 選び手がタップ → 正解で次問</dd></div>
+            <div class="row"><dt>役割交代</dt><dd>正解<b>10問</b>ごと。画面の上下も入替</dd></div>
+            <div class="row"><dt>開始</dt><dd>カウントダウン 3・2・1</dd></div>
+            <div class="row"><dt>終了</dt><dd>残り時間0 ／ <b>共有ハート0で全滅</b> ／ れんしゅうは15問正解</dd></div>
+            <div class="row"><dt>共有ハート</dt><dd>ふつう・チャレンジは<b>1つ＝1回のミスで全滅</b>。やさしいのみ3つ。れんしゅうでは減らない</dd></div>
+            <div class="row"><dt>WAVE</dt><dd>WAVE1 基本色 → WAVE2 似た色 → WAVE3 文字の罠。軌跡の丸が盤面に残る（×＝ミス）</dd></div>
+          </dl>
+
+          <h3>設定（初期値）</h3>
+          <dl>
+            <div class="row"><dt>制限時間</dt><dd>30・<b>60</b>・90秒（れんしゅうでは無効）</dd></div>
+            <div class="row"><dt>むずかしさ</dt><dd>やさしい・<b>ふつう</b>・チャレンジ</dd></div>
+            <div class="row"><dt>あそび方</dt><dd><b>スコアアタック</b> ／ れんしゅう（時間なし・15問）</dd></div>
+            <div class="row"><dt>画面の向き</dt><dd><b>向かい合って</b>（上画面180°回転）／ 同じ向き</dd></div>
+            <div class="row"><dt>観客予想</dt><dd>なし ／ <b>あり</b></dd></div>
+            <div class="row"><dt>音</dt><dd><b>ON</b> ／ OFF（プレイ中に切替）</dd></div>
+          </dl>
+
+          <h3>難易度</h3>
+          <dl>
+            <div class="row"><dt>やさしい</dt><dd>カード 4→4→5枚 ／ 段階切替 正解12・26問 ／ ミス−1秒 ／ 得点0.8倍 ／ 似た色 段階3から ／ とくべつ問題なし</dd></div>
+            <div class="row"><dt>ふつう</dt><dd>カード 4→5→6枚 ／ 段階切替 正解10・20問 ／ ミス−2秒 ／ 得点1.0倍 ／ 似た色 段階2から ／ とくべつ問題 段階3から</dd></div>
+            <div class="row"><dt>チャレンジ</dt><dd>カード 5→6→6枚 ／ 段階切替 正解6・14問 ／ ミス−3秒 ／ 得点1.5倍 ／ 似た色 段階2から ／ とくべつ問題 段階2から</dd></div>
+          </dl>
+
+          <h3>出題</h3>
+          <dl>
+            <div class="row"><dt>段階1</dt><dd>お題は基本8色</dd></div>
+            <div class="row"><dt>段階2</dt><dd>お題は基本8色＋ちゃいろ・はいいろ・くろ</dd></div>
+            <div class="row"><dt>段階3</dt><dd>お題は全15色（＋しろ・しゅいろ・こんいろ・きみどり）</dd></div>
+            <div class="row"><dt>重複</dt><dd>直前と同じ色は出題しない。1問目は似た色を混ぜない</dd></div>
+            <div class="row"><dt>似た色</dt><dd>対象段階では、正解色に似た色を優先してカードに含める</dd></div>
+            <div class="row"><dt>とくべつ問題</dt><dd>対象段階で22%。回答5問後から、連続出題なし。正解は文字ではなく<b>文字の色</b>。文字が指す色のカードも含める</dd></div>
+          </dl>
+          <div class="colors" aria-label="色一覧">
+            <span><i style="background:#e23b30"></i>あか</span><span><i style="background:#2563eb"></i>あお</span><span><i style="background:#f5c518"></i>きいろ</span><span><i style="background:#37a24b"></i>みどり</span><span><i style="background:#ef6aa5"></i>ピンク</span><span><i style="background:#f07d1a"></i>オレンジ</span><span><i style="background:#7d3fb3"></i>むらさき</span><span><i style="background:#56bde8"></i>みずいろ</span><span><i style="background:#7a4a2b"></i>ちゃいろ</span><span><i style="background:#26262b"></i>くろ</span><span><i style="background:#8a8f98"></i>はいいろ</span><span><i style="background:#f4f4f2"></i>しろ</span><span><i style="background:#ee5a24"></i>しゅいろ</span><span><i style="background:#1f3468"></i>こんいろ</span><span><i style="background:#a3c614"></i>きみどり</span>
+          </div>
+
+          <h3>スコア</h3>
+          <dl>
+            <div class="row"><dt>正解</dt><dd>（100＋コンボ加算 最大100）×難易度倍率×フィーバー倍率（四捨五入）</dd></div>
+            <div class="row"><dt>コンボ</dt><dd>連続正解数。ミスで0</dd></div>
+            <div class="row"><dt>フィーバー</dt><dd>8コンボ到達で6秒間、得点2倍。ミスで終了</dd></div>
+            <div class="row"><dt>時間ボーナス</dt><dd>10コンボごとに+2秒（上限は制限時間。れんしゅうではなし）</dd></div>
+            <div class="row"><dt>ミス</dt><dd>難易度別の秒数を減算。コンボ・フィーバー解除。同じ問題を継続し、誤カードのみ無効化</dd></div>
+          </dl>
+
+          <h3>観客予想</h3>
+          <dl>
+            <div class="row"><dt>予想</dt><dd>1問につき1回。声のみで判断</dd></div>
+            <div class="row"><dt>判定</dt><dd>選び手の正解時（時間切れ時はその時点で判定）</dd></div>
+            <div class="row"><dt>得点</dt><dd>的中 100点×連続数（最大300点）。本体スコアとは別集計</dd></div>
+            <div class="row"><dt>連続</dt><dd>はずれ・予想なしでリセット</dd></div>
+            <div class="row"><dt>挑戦状</dt><dd><b>5連続的中で+500点</b>（1ゲーム1回）</dd></div>
+          </dl>
+
+          <h3>結果</h3>
+          <dl>
+            <div class="row"><dt>表示</dt><dd>スコア／正解数／最大コンボ／正解率／平均秒・問／プレイヤー別成績（選び手時）／まちがえた色 上位3組</dd></div>
+            <div class="row"><dt>観客</dt><dd>観客予想ありの場合のみ、得点・的中数・最大連続を表示</dd></div>
+            <div class="row"><dt>ベスト</dt><dd>制限時間×難易度ごとに保持（このページを開いている間）</dd></div>
+          </dl>
+
+          <h3>操作</h3>
+          <dl>
+            <div class="row"><dt>回答</dt><dd>カードをタップ ／ キー1〜6</dd></div>
+            <div class="row"><dt>一時停止</dt><dd>停止ボタン ／ Esc。停止中はタイマー停止</dd></div>
+            <div class="row"><dt>タブ非表示</dt><dd>自動で一時停止</dd></div>
+          </dl>
+        </details>
+      </section>
+
+      <!-- ゲーム画面 -->
+      <section id="screen-game" class="hidden">
+        <div class="hud">
+          <div class="hud-time">
+            <div class="t-label" id="hud-time-label">のこり時間</div>
+            <div style="display:flex; align-items:baseline; gap:10px;">
+              <span class="t-num display" id="hud-time-num">60</span>
+              <span id="hud-time-unit" style="font-size:12px; font-weight:700; color:var(--ink-2);">秒</span>
+            </div>
+            <div class="timebar"><i id="timebar-fill" style="width:100%"></i></div>
+          </div>
+          <div class="hud-stat">
+            <div class="s-label">スコア</div>
+            <div class="s-num display" id="hud-score">0</div>
+          </div>
+          <div class="hud-stat">
+            <div class="s-label" id="hud-combo-label">コンボ</div>
+            <div class="s-num display" id="hud-combo">0</div>
+          </div>
+          <div class="hud-btns">
+            <button type="button" class="icon-btn" id="btn-sound" aria-label="音のオン・オフ" aria-pressed="true">音ON</button>
+            <button type="button" class="icon-btn" id="btn-pause" aria-label="一時停止">止</button>
+          </div>
+        </div>
+
+        <div class="feverbar hidden" id="feverbar"><i id="feverbar-fill" style="width:100%"></i></div>
+
+        <div class="board" id="board">
+          <div class="panel" id="panel-top"></div>
+          <div class="board-divider"><span class="wave-badge" id="wave-badge">WAVE 1</span><span class="trail" id="trail" role="img" aria-label="正解とミスの軌跡"></span><span class="hearts" id="hearts" role="img" aria-label="共有ハート"><span class="heart">♥</span></span></div>
+          <div class="panel" id="panel-bottom"></div>
+          <div class="float-msg display" id="float-msg" aria-hidden="true"></div>
+
+          <div class="overlay hidden" id="overlay-count">
+            <div class="big display" id="count-num">3</div>
+            <div class="sub">読み手は単語を声に出して<br />選び手は聞こえた色をタップ</div>
+          </div>
+          <div class="overlay hidden" id="overlay-swap">
+            <div class="big display">役割交代！</div>
+            <div class="sub">読み手と選び手が入れ替わります。<br />画面の上下も入れ替わるので、持ち替えてください。</div>
+          </div>
+          <div class="overlay hidden" id="overlay-pause">
+            <div class="big display">一時停止中</div>
+            <div class="sub">タイマーは止まっています。</div>
+            <button type="button" class="btn-primary display" id="btn-resume">つづける</button>
+            <button type="button" class="btn-ghost" id="btn-quit">やめて最初に戻る</button>
+          </div>
+        </div>
+
+        <div class="aud-bar hidden" id="aud-bar">
+          <div class="aud-head">
+            <span class="aud-tag">観客席</span>
+            <span class="aud-status" id="aud-status">声を聞いて色を予想しよう</span>
+            <span class="aud-score display" id="aud-score">0点</span>
+          </div>
+          <div class="aud-chips" id="aud-chips"></div>
+        </div>
+      </section>
+
+      <!-- 結果画面 -->
+      <section id="screen-result" class="hidden">
+        <div class="result-head" id="result-head">
+          <div class="result-birds" aria-hidden="true"><svg class="bird bird-reader" viewBox="0 -4 126 118" aria-hidden="true"><g class="bird-all">
+              <path d="M32 64 L6 50 L15 74 L4 84 L34 88 Z" fill="#b92c22"/>
+              <ellipse cx="58" cy="64" rx="37" ry="33" fill="#e23b30"/>
+              <ellipse cx="67" cy="75" rx="20" ry="18" fill="#ffe9e2"/>
+              <path d="M36 56 Q58 45 67 65 Q52 83 35 74 Q30 63 36 56Z" fill="#b92c22"/>
+              <circle cx="87" cy="36" r="26" fill="#e23b30"/>
+              <path d="M73 15 Q68 2 57 0 Q68 9 67 17Z" fill="#b92c22"/>
+              <path d="M83 12 Q85 0 97 -2 Q91 9 93 16Z" fill="#b92c22"/>
+              <polygon points="108,29 126,37 108,42" fill="#f07d1a"/>
+              <polygon class="beak-low" points="108,42 122,45 106,51" fill="#d96a12"/>
+              <circle cx="93" cy="32" r="4.6" fill="#1c1e24"/><circle cx="94.6" cy="30.4" r="1.6" fill="#fff"/>
+              <circle cx="84" cy="45" r="6.5" fill="#ef6aa5" opacity="0.55"/>
+              <path d="M47 95v10M39 107h16M70 95v10M62 107h16" stroke="#1c1e24" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </g></svg><svg class="bird bird-picker" viewBox="0 -4 126 118" aria-hidden="true"><g class="bird-all">
+              <path d="M32 64 L6 50 L15 74 L4 84 L34 88 Z" fill="#1a49b8"/>
+              <ellipse cx="58" cy="64" rx="37" ry="33" fill="#2563eb"/>
+              <ellipse cx="67" cy="75" rx="20" ry="18" fill="#e2ecff"/>
+              <path d="M36 56 Q58 45 67 65 Q52 83 35 74 Q30 63 36 56Z" fill="#1a49b8"/>
+              <circle cx="87" cy="36" r="26" fill="#2563eb"/>
+              <path d="M73 15 Q68 2 57 0 Q68 9 67 17Z" fill="#1a49b8"/>
+              <path d="M83 12 Q85 0 97 -2 Q91 9 93 16Z" fill="#1a49b8"/>
+              <polygon points="108,29 126,37 108,42" fill="#f07d1a"/>
+              <polygon class="beak-low" points="108,42 122,45 106,51" fill="#d96a12"/>
+              <circle cx="93" cy="32" r="4.6" fill="#1c1e24"/><circle cx="94.6" cy="30.4" r="1.6" fill="#fff"/>
+              <circle cx="84" cy="45" r="6.5" fill="#ef6aa5" opacity="0.55"/>
+              <path d="M47 95v10M39 107h16M70 95v10M62 107h16" stroke="#1c1e24" stroke-width="4" stroke-linecap="round" fill="none"/>
+            </g></svg></div>
+          <div><span class="wipe-stamp display hidden" id="wipe-stamp">全滅！</span></div>
+          <div class="r-label" id="result-label">60秒の結果</div>
+          <div class="result-score display" id="result-score">0</div>
+          <div class="result-rank display" id="result-rank"></div>
+          <div><span class="best-badge hidden" id="best-badge">ベスト更新！</span></div>
+          <p class="result-comment" id="result-comment"></p>
+          <div><span class="next-goal display hidden" id="result-next"></span></div>
+          <div class="result-best" id="result-best"></div>
+          <div class="result-best hidden" id="save-error">ベストスコアを更新できませんでした。 <button type="button" id="btn-save-retry" style="min-height:40px;padding:6px 16px;border:2px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);">再試行</button></div>
+                  <div class="trail-block" style="margin:16px 0 0;">
+          <h3>2人の軌跡</h3>
+          <div class="trail-box">
+            <div class="result-trail" id="result-trail"></div>
+            <div class="aud-trail-row hidden" id="aud-trail-row"><span class="at-tag">観客</span><span class="aud-trail" id="aud-trail"></span></div>
+          </div>
+        </div>
+          <div class="result-visual">
+            <div class="acc-ring" role="img" aria-label="正解率">
+              <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+                <circle class="ring-bg" cx="52" cy="52" r="44" fill="none" stroke-width="10" />
+                <circle class="ring-fg" id="acc-ring-fg" cx="52" cy="52" r="44" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" />
+              </svg>
+              <div class="ring-center"><span class="ring-num display" id="acc-ring-num">0%</span><span class="ring-cap">正解率</span></div>
+            </div>
+            <div class="combo-dots-box">
+              <div class="cd-cap">最大コンボ（丸1つ＝1コンボ）</div>
+              <div class="combo-dots" id="combo-dots"></div>
+            </div>
+          </div>
+        </div>
+        <div class="result-stats">
+          <div class="stat-box"><div class="v display" id="stat-correct">0</div><div class="k">正解した問題</div></div>
+          <div class="stat-box"><div class="v display" id="stat-combo">0</div><div class="k">最大コンボ</div></div>
+          <div class="stat-box"><div class="v display" id="stat-acc">0%</div><div class="k">正解率</div></div>
+          <div class="stat-box"><div class="v display" id="stat-speed">―</div><div class="k">平均スピード（秒/問）</div></div>
+        </div>
+        <div class="players-block">
+          <h3>プレイヤー別の成績（選び手のとき）</h3>
+          <div class="players-grid">
+            <div class="player-box">
+              <div class="p-name">上の席の人</div>
+              <div class="p-line">正解 <b id="p-top-correct">0</b>問 ・ ミス <b id="p-top-miss">0</b>回</div>
+              <div class="p-line">最大コンボ <b id="p-top-combo">0</b> ・ 平均 <b id="p-top-speed">―</b>秒/問</div>
+            </div>
+            <div class="player-box">
+              <div class="p-name">下の席の人</div>
+              <div class="p-line">正解 <b id="p-bottom-correct">0</b>問 ・ ミス <b id="p-bottom-miss">0</b>回</div>
+              <div class="p-line">最大コンボ <b id="p-bottom-combo">0</b> ・ 平均 <b id="p-bottom-speed">―</b>秒/問</div>
+            </div>
+          </div>
+        </div>
+        <div class="aud-result hidden" id="aud-result">
+          <h3>観客席の成績</h3>
+          <div class="aud-result-box">
+            <div class="ar-score display"><span id="aud-r-score">0</span><small>点</small></div>
+            <div>
+              <div class="ar-title display" id="aud-r-title"></div>
+              <div class="ar-line" id="aud-r-line"></div>
+            </div>
+          </div>
+        </div>
+        <div class="confuse-block">
+          <h3>まちがえた色</h3>
+          <div id="confuse-list"></div>
+        </div>
+        <div class="result-btns">
+          <button type="button" class="btn-primary display" id="btn-again">もう一度遊ぶ</button>
+          <button type="button" class="btn-ghost" id="btn-home">最初の画面に戻る</button>
+        </div>
+      </section>
+
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ---------- 色データ ---------- */
+        var COLORS = {
+          aka:      { name: "あか",     hex: "#e23b30" },
+          ao:       { name: "あお",     hex: "#2563eb" },
+          kiiro:    { name: "きいろ",   hex: "#f5c518" },
+          midori:   { name: "みどり",   hex: "#37a24b" },
+          pink:     { name: "ピンク",   hex: "#ef6aa5" },
+          orange:   { name: "オレンジ", hex: "#f07d1a" },
+          murasaki: { name: "むらさき", hex: "#7d3fb3" },
+          mizuiro:  { name: "みずいろ", hex: "#56bde8" },
+          chairo:   { name: "ちゃいろ", hex: "#7a4a2b" },
+          kuro:     { name: "くろ",     hex: "#26262b" },
+          haiiro:   { name: "はいいろ", hex: "#8a8f98" },
+          shiro:    { name: "しろ",     hex: "#f4f4f2" },
+          shuiro:   { name: "しゅいろ", hex: "#ee5a24" },
+          kon:      { name: "こんいろ", hex: "#1f3468" },
+          kimidori: { name: "きみどり", hex: "#a3c614" }
+        };
+        var BASIC = ["aka", "ao", "kiiro", "midori", "pink", "orange", "murasaki", "mizuiro"];
+        /* とくべつ問題の文字色用：カード色より濃くして薄い色でも判読できるように */
+        var INK_HEX = { aka: "#d92c2c", ao: "#2563eb", midori: "#2e8a3e", orange: "#d96a12", murasaki: "#7d3fb3", pink: "#d13f7f", mizuiro: "#1f8fc4", shuiro: "#d63f14", kon: "#1f3468" };
+        var MID = BASIC.concat(["chairo", "haiiro", "kuro"]);
+        var ALL = Object.keys(COLORS);
+        /* 似た色のペア：終盤、その色がお題のとき必ず紛れ込ませる */
+        var SIMILAR = {
+          aka: ["shuiro", "pink"],
+          shuiro: ["aka", "orange"],
+          ao: ["mizuiro", "kon"],
+          mizuiro: ["ao"],
+          kon: ["ao", "kuro"],
+          midori: ["kimidori"],
+          kimidori: ["midori", "kiiro"],
+          pink: ["aka", "murasaki"],
+          haiiro: ["shiro", "kuro"]
+        };
+
+        /* ---------- 難易度 ---------- */
+        var DIFF = {
+          easy:   { label: "やさしい",   bounds: [12, 26], cards: [4, 4, 5], penalty: 1, mult: 0.8, simFrom: 3, stroopFrom: 99 },
+          normal: { label: "ふつう",     bounds: [10, 20], cards: [4, 5, 6], penalty: 2, mult: 1,   simFrom: 2, stroopFrom: 3 },
+          hard:   { label: "チャレンジ", bounds: [6, 14],  cards: [5, 6, 6], penalty: 3, mult: 1.5, simFrom: 2, stroopFrom: 2 }
+        };
+        var PRACTICE_Q = 15;
+        var FEVER_COMBO = 8;
+        var FEVER_SEC = 6;
+
+        /* ---------- 状態 ---------- */
+        var S = {
+          mode: "face",
+          timeLimit: 60,
+          difficulty: "normal",
+          practice: false,
+          sound: true,
+          feverLeft: 0,
+          stroop: false,
+          wordName: null,
+          prevStroop: false,
+          answered: 0,
+          pStats: null,
+          bests: {},
+          phase: "idle", /* idle | count | play | swap | pause | over */
+          timeLeft: 60,
+          best: 0,
+          bestCorrect: 0,
+          missLog: [],
+          answerMs: 0,
+          qStart: 0,
+          score: 0,
+          correct: 0,
+          taps: 0,
+          combo: 0,
+          maxCombo: 0,
+          target: null,
+          choices: [],
+          readerOnTop: true,
+          locked: false,
+          keyboardMode: false,
+          countStep: 0,
+          audience: true,
+          qSeq: 0,
+          audPick: null,
+          audJudgedSeq: -1,
+          audScore: 0,
+          audCorrect: 0,
+          audPredicted: 0,
+          audCombo: 0,
+          audMaxCombo: 0,
+          audLastResult: null,
+          hearts: 1,
+          heartsMax: 1,
+          trail: [],
+          audTrail: [],
+          audChallengeDone: false,
+          wiped: false,
+          finishing: false,
+          prevStage: 1,
+          timerId: null,
+          lastTickSec: 99
+        };
+
+        var $ = function (id) { return document.getElementById(id); };
+        var screens = { start: $("screen-start"), game: $("screen-game"), result: $("screen-result") };
+        function showScreen(name) {
+          screens.start.classList.toggle("hidden", name !== "start");
+          screens.game.classList.toggle("hidden", name !== "game");
+          screens.result.classList.toggle("hidden", name !== "result");
+        }
+
+        /* ---------- 音（Web Audio） ---------- */
+        var AC = null;
+        function ac() {
+          if (!AC) {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) AC = new Ctx();
+          }
+          if (AC && AC.state === "suspended") AC.resume();
+          return AC;
+        }
+        function tone(freq, dur, type, delay, vol) {
+          if (!S.sound) return;
+          var ctx = ac(); if (!ctx) return;
+          var t = ctx.currentTime + (delay || 0);
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type || "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(vol || 0.16, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+        function sndGood() {
+          var f = 880 + Math.min(S.combo, 10) * 30;
+          tone(f, 0.12, "sine", 0); tone(f * 1.5, 0.18, "sine", 0.07);
+          if (S.combo > 0 && S.combo % 5 === 0) tone(f * 2, 0.22, "sine", 0.14);
+        }
+        function sndBad() { tone(150, 0.22, "sawtooth", 0, 0.1); }
+        function sndWave() { tone(440, 0.1, "triangle", 0); tone(587, 0.1, "triangle", 0.09); tone(880, 0.2, "triangle", 0.18); }
+        function sndHeart() { tone(220, 0.16, "sawtooth", 0, 0.09); tone(147, 0.24, "sawtooth", 0.1, 0.09); }
+        function sndSwap() { tone(523, 0.1, "triangle", 0); tone(659, 0.1, "triangle", 0.09); tone(784, 0.16, "triangle", 0.18); }
+        function sndTick() { tone(1200, 0.05, "square", 0, 0.05); }
+        function sndFever() { tone(659, 0.1, "triangle", 0); tone(880, 0.1, "triangle", 0.09); tone(1318, 0.22, "triangle", 0.18); }
+        function sndBonus() { tone(1568, 0.12, "sine", 0, 0.1); }
+        function sndAudHit() { tone(1046, 0.1, "triangle", 0.12, 0.07); tone(1318, 0.1, "triangle", 0.2, 0.07); tone(1568, 0.18, "triangle", 0.28, 0.07); }
+        function sndAudMiss() { tone(392, 0.12, "sine", 0.1, 0.045); tone(330, 0.16, "sine", 0.2, 0.045); }
+        function sndGo() { tone(1046, 0.25, "sine", 0); }
+        function sndEnd() { tone(784, 0.15, "triangle", 0); tone(659, 0.15, "triangle", 0.14); tone(523, 0.3, "triangle", 0.28); }
+
+        /* ---------- 問題生成 ---------- */
+        function stage() {
+          var b = DIFF[S.difficulty].bounds;
+          return S.correct < b[0] ? 1 : (S.correct < b[1] ? 2 : 3);
+        }
+        function shuffle(a) {
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+
+        var WAVE_NAMES = ["", "WAVE 1", "WAVE 2 ・ にた色", "WAVE 3 ・ 文字の罠"];
+        function updateWaveBadge() {
+          var st = stage(), badge = $("wave-badge");
+          badge.textContent = "WAVE " + st;
+          badge.className = "wave-badge" + (st === 2 ? " w2" : st === 3 ? " w3" : "");
+        }
+        function renderTrail() {
+          var box = $("trail");
+          if (!S.trail.length) { box.innerHTML = '<span class="trail-empty">声でつなげ</span>'; return; }
+          box.innerHTML = S.trail.slice(-16).map(function (t) {
+            return '<i class="' + (t.ok ? "" : "miss") + '" style="background:' + COLORS[t.id].hex + '"></i>';
+          }).join("");
+        }
+        function renderHearts(crack) {
+          var box = $("hearts");
+          var html = "";
+          for (var h = 0; h < S.heartsMax; h++) html += '<span class="heart">♥</span>';
+          box.innerHTML = html;
+          box.classList.toggle("practice", S.practice);
+          box.setAttribute("aria-label", S.practice ? "共有ハート（れんしゅうでは減りません）" : "共有ハート残り" + S.hearts + "つ");
+          var hearts = box.children;
+          for (var i = 0; i < hearts.length; i++) {
+            hearts[i].classList.toggle("lost", !S.practice && i >= S.hearts);
+            hearts[i].classList.remove("crack");
+          }
+          if (crack && !S.practice && S.hearts >= 0 && hearts[S.hearts]) {
+            void hearts[S.hearts].offsetWidth;
+            hearts[S.hearts].classList.add("crack");
+          }
+        }
+        function burstAt(btn, hex) {
+          if (reduceMotion) return;
+          var board = $("board"), br = board.getBoundingClientRect(), r = btn.getBoundingClientRect();
+          var cx = r.left - br.left + r.width / 2, cy = r.top - br.top + r.height / 2;
+          for (var i = 0; i < 12; i++) {
+            var d = document.createElement("span");
+            d.className = "hit-burst";
+            d.style.left = cx + "px"; d.style.top = cy + "px";
+            d.style.background = i % 3 === 0 ? "#f5c518" : hex;
+            board.appendChild(d);
+            (function (el, ang) {
+              var dist = 42 + Math.random() * 58;
+              var anim = el.animate([
+                { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+                { transform: "translate(" + (Math.cos(ang) * dist - 4) + "px," + (Math.sin(ang) * dist - 4) + "px) scale(0.25)", opacity: 0 }
+              ], { duration: 420 + Math.random() * 220, easing: "cubic-bezier(.2,.7,.4,1)" });
+              anim.onfinish = function () { el.remove(); };
+            })(d, (i / 12) * Math.PI * 2 + Math.random() * 0.5);
+          }
+        }
+        function nextQuestion() {
+          var st = stage();
+          if (st > S.prevStage && S.phase === "play") {
+            showFloat(WAVE_NAMES[st] + "！", true);
+            sndWave();
+          }
+          S.prevStage = st;
+          updateWaveBadge();
+          var D = DIFF[S.difficulty];
+          var pool = st === 1 ? BASIC : (st === 2 ? MID : ALL);
+          var target = pool[Math.floor(Math.random() * pool.length)];
+          /* 直前と同じお題は避ける */
+          if (target === S.target && pool.length > 1) {
+            target = pool[(pool.indexOf(target) + 1) % pool.length];
+          }
+          var n = D.cards[st - 1];
+          /* とくべつ問題：文字そのものではなく「文字の色」がお題になる */
+          S.stroop = false;
+          S.wordName = null;
+          if (st >= D.stroopFrom && S.answered >= 5 && !S.prevStroop && Math.random() < 0.22) {
+            var inks = ["aka", "ao", "midori", "orange", "murasaki", "pink", "mizuiro", "shuiro", "kon"];
+            target = inks[Math.floor(Math.random() * inks.length)];
+            if (target === S.target) target = inks[(inks.indexOf(target) + 1) % inks.length];
+            var names = BASIC.filter(function (id) { return id !== target; });
+            S.wordName = names[Math.floor(Math.random() * names.length)];
+            S.stroop = true;
+          }
+          S.prevStroop = S.stroop;
+          var picks = [target];
+          if (st >= D.simFrom && SIMILAR[target]) {
+            var sims = shuffle(SIMILAR[target].slice());
+            for (var s = 0; s < sims.length && picks.length < n; s++) picks.push(sims[s]);
+          }
+          /* 1問目だけは似た色を混ぜず、確実に伝わる出題にする */
+          var firstQ = S.correct === 0 && S.taps === 0;
+          var rest = shuffle(pool.concat(ALL).filter(function (id, idx, arr) {
+            if (picks.indexOf(id) !== -1 || arr.indexOf(id) !== idx) return false;
+            if (firstQ && SIMILAR[target] && SIMILAR[target].indexOf(id) !== -1) return false;
+            return true;
+          }));
+          while (picks.length < n && rest.length) picks.push(rest.pop());
+          /* とくべつ問題では、文字が指す色も必ずカードに入れる（引っかけ） */
+          if (S.stroop && picks.indexOf(S.wordName) === -1) {
+            if (picks.length < n) picks.push(S.wordName);
+            else picks[picks.length - 1] = S.wordName;
+          }
+          S.target = target;
+          S.choices = shuffle(picks);
+          S.locked = false;
+          S.qSeq++;
+          S.audPick = null;
+          renderPanels();
+          renderAudChips();
+        }
+
+        /* ---------- パネル描画 ---------- */
+        function readerHTML() {
+          var c = COLORS[S.target];
+          var zone;
+          if (S.stroop) {
+            zone = '<div class="word-zone">' +
+              '<div class="stroop-badge">とくべつ問題：文字ではなく「色」を言って！</div>' +
+              '<div class="word display stroop" style="color:' + (INK_HEX[S.target] || c.hex) + '">' + COLORS[S.wordName].name + '</div>' +
+              '<div class="word-sub">書いてある言葉に惑わされず、文字の色を声に出そう</div>' +
+            '</div>';
+          } else {
+            zone = '<div class="word-zone">' +
+              '<div class="word display">' + c.name + '</div>' +
+              '<div class="word-sub">声に出して伝えよう</div>' +
+            '</div>';
+          }
+          return '<div class="panel-inner">' +
+            '<div><span class="role-tag">読み手</span></div>' +
+            zone +
+            '<div class="q-count">第' + (S.correct + 1) + '問 ・ 正解 ' + S.correct + '問</div>' +
+          '</div>';
+        }
+        function pickerHTML() {
+          var n = S.choices.length;
+          var cards = S.choices.map(function (id, i) {
+            return '<button type="button" class="card" data-color="' + id + '" aria-label="' + COLORS[id].name + 'のカード" aria-keyshortcuts="' + (i + 1) + '" style="background:' + COLORS[id].hex + '"></button>';
+          }).join("");
+          return '<div class="panel-inner">' +
+            '<div><span class="role-tag">選び手</span></div>' +
+            '<div class="cards c' + n + '" style="margin-top:10px;">' + cards + '</div>' +
+            '<div class="picker-foot"><span class="picker-sub">聞こえた色をタップ（キー1〜' + n + 'でもOK）</span><span class="penalty-note" data-penalty></span></div>' +
+          '</div>';
+        }
+        function renderPanels() {
+          var top = $("panel-top"), bottom = $("panel-bottom");
+          var topIsReader = S.readerOnTop;
+          top.className = "panel " + (topIsReader ? "reader" : "picker");
+          bottom.className = "panel " + (topIsReader ? "picker" : "reader");
+          top.innerHTML = topIsReader ? readerHTML() : pickerHTML();
+          bottom.innerHTML = topIsReader ? pickerHTML() : readerHTML();
+          if (S.mode === "face") {
+            var inner = top.querySelector(".panel-inner");
+            if (inner) inner.classList.add("flipped");
+          }
+          bindCards();
+          S.qStart = Date.now();
+        }
+
+        /* ---------- 演出 ---------- */
+        var floatTimer = null;
+        function showFloat(text, big) {
+          var el = $("float-msg");
+          el.textContent = text;
+          el.classList.toggle("milestone", !!big);
+          el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+          if (floatTimer) clearTimeout(floatTimer);
+          floatTimer = setTimeout(function () { el.classList.remove("show"); }, 950);
+        }
+        /* 同時押し対策：同じ種類のボタンでは、指が離れるまで次のpointerdownを受け付けない */
+        var activePointers = { card: {}, aud: {} };
+        function claimPointer(e, group) {
+          if (e.pointerId === undefined || e.pointerId === null) return true;
+          var set = activePointers[group];
+          if (Object.keys(set).length > 0 && !set[e.pointerId]) return false;
+          set[e.pointerId] = true;
+          return true;
+        }
+        function releasePointer(e) {
+          if (e.pointerId === undefined || e.pointerId === null) return;
+          delete activePointers.card[e.pointerId];
+          delete activePointers.aud[e.pointerId];
+        }
+        window.addEventListener("pointerup", releasePointer, true);
+        window.addEventListener("pointercancel", releasePointer, true);
+        window.addEventListener("blur", function () { activePointers.card = {}; activePointers.aud = {}; });
+
+        function bindCards() {
+          var btns = document.querySelectorAll(".card");
+          for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener("pointerdown", function (e) {
+              if (e.isPrimary === false && Object.keys(activePointers.card).length > 0) return;
+              if (!claimPointer(e, "card")) return;
+              e.preventDefault();
+              onCardTap(e);
+            });
+            /* キーボード（Enter/Space・数字キー）のclickだけ通す。指のclickはpointerdownで判定済み */
+            btns[i].addEventListener("click", function (e) {
+              if (e.detail !== 0) return;
+              onCardTap(e);
+            });
+          }
+          /* キーボード操作中は再描画でフォーカスが消えないよう先頭カードへ戻す */
+          if (S.keyboardMode && S.phase === "play" && btns.length) {
+            btns[0].focus({ preventScroll: true });
+          }
+        }
+        function pickerPanelEl() {
+          return S.readerOnTop ? $("panel-bottom") : $("panel-top");
+        }
+        function readerPanelEl() {
+          return S.readerOnTop ? $("panel-top") : $("panel-bottom");
+        }
+
+        /* ---------- 観客予想モード ---------- */
+        function updateAudHud() {
+          $("aud-score").textContent = S.audScore + "点" + (S.audCombo >= 2 ? " ・ " + S.audCombo + "連続" : "");
+        }
+        function refreshAudState() {
+          var chips = $("aud-chips").children;
+          var locked = S.phase !== "play" || !!S.audPick || S.audJudgedSeq === S.qSeq;
+          for (var i = 0; i < chips.length; i++) {
+            chips[i].disabled = locked;
+            chips[i].classList.toggle("dim", !!S.audPick && chips[i].getAttribute("data-color") !== S.audPick && S.audJudgedSeq !== S.qSeq);
+          }
+        }
+        function renderAudChips() {
+          if (!S.audience) return;
+          var bar = $("aud-bar");
+          bar.classList.remove("aud-hit", "aud-miss");
+          if (S.audLastResult) {
+            $("aud-status").textContent = "前回：" + S.audLastResult;
+            S.audLastResult = null;
+          }
+          var order = shuffle(S.choices.slice());
+          var box = $("aud-chips");
+          box.className = "aud-chips c" + order.length;
+          box.innerHTML = order.map(function (id) {
+            return '<button type="button" class="aud-chip" data-color="' + id + '" aria-label="観客予想 ' + COLORS[id].name + '">' +
+              '<i style="background:' + COLORS[id].hex + '"></i><span>' + COLORS[id].name + '</span></button>';
+          }).join("");
+          var chips = box.children;
+          for (var i = 0; i < chips.length; i++) {
+            chips[i].addEventListener("pointerdown", function (e) {
+              if (!claimPointer(e, "aud")) return;
+              e.preventDefault();
+              onAudPick(e);
+            });
+            chips[i].addEventListener("click", function (e) {
+              if (e.detail !== 0) return;
+              onAudPick(e);
+            });
+          }
+          refreshAudState();
+          updateAudHud();
+        }
+        function onAudPick(e) {
+          if (!S.audience || S.phase !== "play" || S.finishing || S.audPick || S.audJudgedSeq === S.qSeq) return;
+          if (e.currentTarget.disabled) return;
+          var id = e.currentTarget.getAttribute("data-color");
+          S.audPick = id;
+          e.currentTarget.classList.add("picked");
+          $("aud-status").textContent = "予想ロック：「" + COLORS[id].name + "」的中を待とう";
+          tone(740, 0.06, "sine", 0, 0.06);
+          refreshAudState();
+        }
+        var audFlashTimer = null;
+        function audConfetti() {
+          if (reduceMotion) return;
+          var bar = $("aud-bar");
+          var hexes = S.choices.map(function (id) { return COLORS[id].hex; });
+          for (var i = 0; i < 16; i++) {
+            var c = document.createElement("span");
+            c.className = "confetti";
+            c.style.left = (4 + Math.random() * 92) + "%";
+            c.style.background = hexes[i % hexes.length];
+            bar.appendChild(c);
+            (function (el) {
+              var anim = el.animate([
+                { transform: "translateY(0) rotate(0deg)", opacity: 1 },
+                { transform: "translateY(" + (52 + Math.random() * 30) + "px) rotate(" + (180 + Math.random() * 240) + "deg)", opacity: 0 }
+              ], { duration: 650 + Math.random() * 350, delay: Math.random() * 120, easing: "cubic-bezier(.2,.7,.4,1)" });
+              anim.onfinish = function () { el.remove(); };
+            })(c);
+          }
+        }
+        function judgeAudience() {
+          if (!S.audience || S.audJudgedSeq === S.qSeq || S.qSeq === 0) return;
+          S.audJudgedSeq = S.qSeq;
+          var bar = $("aud-bar");
+          var chips = $("aud-chips").children;
+          var msg;
+          if (!S.audPick) {
+            msg = S.audCombo > 0 ? "予想なし（連続はここまで）" : "予想なし";
+            S.audCombo = 0;
+          } else {
+            S.audPredicted++;
+            if (S.audPick === S.target) {
+              S.audCorrect++;
+              S.audCombo++;
+              if (S.audCombo > S.audMaxCombo) S.audMaxCombo = S.audCombo;
+              var gained = 100 * Math.min(S.audCombo, 3);
+              S.audScore += gained;
+              S.audTrail.push({ id: S.target, ok: true });
+              msg = "観客的中！「" + COLORS[S.target].name + "」+" + gained + "点" + (S.audCombo >= 2 ? "（" + S.audCombo + "連続）" : "");
+              if (S.audCombo >= 5 && !S.audChallengeDone) {
+                S.audChallengeDone = true;
+                S.audScore += 500;
+                msg = "挑戦状クリア！5連続的中 +500点";
+                audConfetti();
+              }
+              bar.classList.add("aud-hit");
+              audConfetti();
+              sndAudHit();
+            } else {
+              S.audCombo = 0;
+              S.audTrail.push({ id: S.target, ok: false });
+              msg = "観客はずれ。正解は「" + COLORS[S.target].name + "」";
+              bar.classList.add("aud-miss");
+              sndAudMiss();
+            }
+            for (var i = 0; i < chips.length; i++) {
+              var cid = chips[i].getAttribute("data-color");
+              chips[i].classList.remove("dim");
+              if (cid === S.target) chips[i].classList.add("reveal-good");
+              else if (cid === S.audPick) chips[i].classList.add("reveal-bad");
+              else chips[i].classList.add("dim");
+            }
+          }
+          S.audLastResult = msg;
+          $("aud-status").textContent = msg;
+          if (audFlashTimer) clearTimeout(audFlashTimer);
+          audFlashTimer = setTimeout(function () { bar.classList.remove("aud-hit", "aud-miss"); }, 1100);
+          refreshAudState();
+          updateAudHud();
+        }
+        function renderAudResult() {
+          var block = $("aud-result");
+          block.classList.toggle("hidden", !S.audience);
+          if (!S.audience) return;
+          var acc = S.audPredicted > 0 ? Math.round((S.audCorrect / S.audPredicted) * 100) : 0;
+          var title;
+          if (S.audPredicted === 0) title = "静かな観客席";
+          else if (acc >= 90 && S.audCorrect >= 6) title = "観客席の預言者";
+          else if (acc >= 75) title = "名解説者";
+          else if (acc >= 50) title = "盛り上げ上手";
+          else if (acc >= 30) title = "応援団長";
+          else title = "声援は届いていた";
+          $("aud-r-score").textContent = S.audScore;
+          $("aud-r-title").textContent = title;
+          $("aud-r-line").textContent = S.audPredicted === 0
+            ? "予想は0回でした。次は声を聞いて色を予想してみてください。"
+            : "予想 " + S.audPredicted + "回 ・ 的中 " + S.audCorrect + "回（" + acc + "%）・ 最大 " + S.audMaxCombo + "連続";
+        }
+
+        /* ---------- 回答処理 ---------- */
+        function pickerKey() { return S.readerOnTop ? "bottom" : "top"; }
+        function onCardTap(e) {
+          if (e.detail === 0) S.keyboardMode = true;
+          if (S.phase !== "play" || S.locked) return;
+          var btn = e.currentTarget;
+          if (btn.disabled || btn.classList.contains("missed") || btn.classList.contains("hit")) return;
+          var id = btn.getAttribute("data-color");
+          var D = DIFF[S.difficulty];
+          var ps = S.pStats[pickerKey()];
+          S.taps++;
+          if (id === S.target) {
+            S.locked = true;
+            btn.classList.add("hit");
+            S.combo++;
+            if (S.combo > S.maxCombo) S.maxCombo = S.combo;
+            var feverActive = S.feverLeft > 0;
+            var gained = Math.round((100 + Math.min(S.combo - 1, 10) * 10) * D.mult * (feverActive ? 2 : 1));
+            S.score += gained;
+            S.correct++;
+            S.answered++;
+            var elapsed = S.qStart ? Date.now() - S.qStart : 0;
+            if (S.qStart) S.answerMs += elapsed;
+            ps.correct++;
+            ps.ms += elapsed;
+            if (S.combo > ps.bestCombo) ps.bestCombo = S.combo;
+            S.trail.push({ id: S.target, ok: true });
+            renderTrail();
+            burstAt(btn, COLORS[S.target].hex);
+            var feverStart = S.combo >= FEVER_COMBO && S.feverLeft <= 0;
+            var timeBonus = !S.practice && S.combo > 0 && S.combo % 10 === 0;
+            if (feverStart) {
+              S.feverLeft = FEVER_SEC;
+              showFloat("フィーバー！", true);
+              sndFever();
+            } else if (timeBonus) {
+              S.timeLeft = Math.min(S.timeLeft + 2, S.timeLimit);
+              showFloat("+" + gained + " ・ +2秒", S.combo % 5 === 0);
+              sndBonus();
+            } else {
+              var milestone = S.combo % 5 === 0;
+              showFloat(milestone ? S.combo + "コンボ！" : "+" + gained, milestone);
+            }
+            sndGood();
+            judgeAudience();
+            readerPanelEl().classList.add("flash-good");
+            updateHUD(true);
+            scheduleAdvance(380);
+          } else {
+            btn.classList.add("missed");
+            btn.disabled = true;
+            S.missLog.push({ target: S.target, tapped: id });
+            ps.miss++;
+            S.trail.push({ id: S.target, ok: false });
+            renderTrail();
+            if (!S.practice) { S.hearts = Math.max(0, S.hearts - 1); renderHearts(true); sndHeart(); }
+            S.combo = 0;
+            S.feverLeft = 0;
+            if (!S.practice) S.timeLeft = Math.max(0, S.timeLeft - D.penalty);
+            sndBad();
+            var panel = pickerPanelEl();
+            panel.classList.remove("shake"); void panel.offsetWidth; panel.classList.add("shake");
+            var rPanel = readerPanelEl();
+            rPanel.classList.remove("shake"); void rPanel.offsetWidth; rPanel.classList.add("shake");
+            rPanel.classList.add("flash-bad");
+            setTimeout(function () { rPanel.classList.remove("flash-bad"); }, 350);
+            panel.classList.add("flash-bad");
+            var note = panel.querySelector("[data-penalty]");
+            if (note) note.textContent = S.practice ? "ミス！" : (S.hearts <= 0 ? "ハートが尽きた…" : "ミス！ ♥−1 ・ −" + D.penalty + "秒");
+            setTimeout(function () { panel.classList.remove("flash-bad"); }, 350);
+            updateHUD(false);
+            if (!S.practice && S.hearts <= 0) {
+              S.wiped = true;
+              S.locked = true;
+              S.finishing = true;
+              showFloat("全滅…", true);
+              finishSoon();
+            } else if (!S.practice && S.timeLeft <= 0) finish();
+          }
+        }
+
+        /* 正解後の次問への遷移。一時停止で止めても再開時に必ず進むよう保持する */
+        var advanceTimer = null, advancePending = false;
+        function scheduleAdvance(delay) {
+          advancePending = true;
+          if (advanceTimer) clearTimeout(advanceTimer);
+          advanceTimer = setTimeout(function () {
+            advanceTimer = null;
+            if (S.phase !== "play") return; /* 一時停止中は advancePending のまま再開を待つ */
+            advancePending = false;
+            if (S.practice && S.correct >= PRACTICE_Q) { finish(); return; }
+            if (S.correct % 10 === 0) doSwap();
+            else nextQuestion();
+          }, delay);
+        }
+        function finishSoon() {
+          setTimeout(function () {
+            if (S.phase === "pause") { finishSoon(); return; }
+            if (S.phase === "play") finish();
+          }, 700);
+        }
+        function clearAdvance() {
+          if (advanceTimer) clearTimeout(advanceTimer);
+          advanceTimer = null; advancePending = false;
+        }
+
+        /* ---------- 役割交代 ---------- */
+        function doSwap() {
+          S.phase = "swap";
+          refreshAudState();
+          sndSwap();
+          $("overlay-swap").classList.remove("hidden");
+          setTimeout(function () {
+            $("overlay-swap").classList.add("hidden");
+            if (S.phase !== "swap") return;
+            S.readerOnTop = !S.readerOnTop;
+            S.phase = "play";
+            nextQuestion();
+          }, 2400);
+        }
+
+        /* ---------- HUD / タイマー ---------- */
+        function updateFeverBar() {
+          var fever = S.feverLeft > 0;
+          $("feverbar").classList.toggle("hidden", !fever);
+          if (fever) $("feverbar-fill").style.width = (S.feverLeft / FEVER_SEC) * 100 + "%";
+          $("hud-combo").classList.toggle("fever", fever);
+          $("hud-combo-label").textContent = fever ? "フィーバー中！" : "コンボ";
+          $("panel-top").classList.toggle("fever-on", fever);
+          $("panel-bottom").classList.toggle("fever-on", fever);
+        }
+        function updateHUD(popCombo) {
+          $("hud-score").textContent = S.score;
+          var comboEl = $("hud-combo");
+          comboEl.textContent = S.combo;
+          comboEl.classList.toggle("combo-hot", S.combo >= 3);
+          if (popCombo && S.combo >= 2) {
+            comboEl.classList.remove("pop"); void comboEl.offsetWidth; comboEl.classList.add("pop");
+          }
+          updateFeverBar();
+          var numEl = $("hud-time-num");
+          var fill = $("timebar-fill");
+          if (S.practice) {
+            $("hud-time-label").textContent = "のこり問題";
+            $("hud-time-unit").textContent = "問";
+            numEl.textContent = Math.max(0, PRACTICE_Q - S.correct);
+            numEl.classList.remove("low");
+            fill.style.width = (S.correct / PRACTICE_Q) * 100 + "%";
+            fill.classList.remove("low");
+          } else {
+            $("hud-time-label").textContent = "のこり時間";
+            $("hud-time-unit").textContent = "秒";
+            numEl.textContent = Math.ceil(S.timeLeft);
+            numEl.classList.toggle("low", S.timeLeft <= 10);
+            fill.style.width = Math.max(0, (S.timeLeft / S.timeLimit) * 100) + "%";
+            fill.classList.toggle("low", S.timeLeft <= 10);
+          }
+        }
+        function startTimer() {
+          stopTimer();
+          S.timerId = setInterval(function () {
+            if (S.phase !== "play" || document.hidden) return;
+            if (S.feverLeft > 0) {
+              S.feverLeft = Math.max(0, S.feverLeft - 0.1);
+              updateFeverBar();
+            }
+            if (S.practice) return;
+            S.timeLeft -= 0.1;
+            var sec = Math.ceil(S.timeLeft);
+            if (sec !== S.lastTickSec) {
+              S.lastTickSec = sec;
+              if (sec <= 5 && sec > 0) sndTick();
+            }
+            if (S.timeLeft <= 0) { S.timeLeft = 0; updateHUD(false); finish(); return; }
+            updateHUD(false);
+          }, 100);
+        }
+        function stopTimer() { if (S.timerId) { clearInterval(S.timerId); S.timerId = null; } }
+
+        /* ---------- ゲーム進行 ---------- */
+        var countTimer = null;
+        var COUNT_STEPS = ["3", "2", "1", "スタート！"];
+        function countTick() {
+          S.countStep++;
+          var ov = $("overlay-count"), num = $("count-num");
+          if (S.countStep < COUNT_STEPS.length) {
+            num.textContent = COUNT_STEPS[S.countStep];
+            if (COUNT_STEPS[S.countStep] === "スタート！") sndGo(); else sndTick();
+          } else {
+            clearInterval(countTimer); countTimer = null;
+            ov.classList.add("hidden");
+            if (S.phase !== "count") return;
+            S.phase = "play";
+            S.locked = false;
+            $("board").classList.add("playing");
+            renderPanels();
+            if (S.audience && !S.audPick) $("aud-status").textContent = "挑戦状：5連続的中で+500点";
+            refreshAudState();
+            startTimer();
+          }
+        }
+        function startGame() {
+          if (S.phase === "count" || S.phase === "play" || S.phase === "swap" || S.phase === "pause") return;
+          ac();
+          clearAdvance();
+          if (countTimer) { clearInterval(countTimer); countTimer = null; }
+          S.timeLeft = S.timeLimit; S.score = 0; S.correct = 0; S.taps = 0;
+          S.combo = 0; S.maxCombo = 0; S.target = null; S.readerOnTop = true;
+          S.missLog = []; S.answerMs = 0; S.qStart = 0;
+          S.feverLeft = 0; S.stroop = false; S.wordName = null; S.prevStroop = false; S.answered = 0;
+          S.audPick = null; S.audJudgedSeq = -1; S.audScore = 0; S.audCorrect = 0;
+          S.audPredicted = 0; S.audCombo = 0; S.audMaxCombo = 0; S.audLastResult = null;
+          S.heartsMax = S.difficulty === "easy" ? 3 : 1;
+          S.hearts = S.heartsMax; S.trail = []; S.audTrail = []; S.audChallengeDone = false;
+          S.wiped = false; S.finishing = false; S.prevStage = 1;
+          $("aud-bar").classList.toggle("hidden", !S.audience);
+          $("aud-status").textContent = "挑戦状：5連続的中で+500点";
+          updateAudHud();
+          S.pStats = {
+            top: { correct: 0, miss: 0, bestCombo: 0, ms: 0 },
+            bottom: { correct: 0, miss: 0, bestCombo: 0, ms: 0 }
+          };
+          S.lastTickSec = 99; S.locked = true;
+          showScreen("game");
+          updateHUD(false);
+          renderTrail();
+          renderHearts(false);
+          updateWaveBadge();
+          S.phase = "count";
+          nextQuestion();
+          var ov = $("overlay-count"), num = $("count-num");
+          ov.classList.remove("hidden");
+          $("overlay-pause").classList.add("hidden");
+          $("overlay-swap").classList.add("hidden");
+          S.countStep = 0;
+          num.textContent = COUNT_STEPS[0];
+          countTimer = setInterval(countTick, 750);
+        }
+        function finish() {
+          if (S.phase === "over") return;
+          S.phase = "over";
+          judgeAudience();
+          stopTimer();
+          $("board").classList.remove("playing");
+          sndEnd();
+          var acc = S.taps > 0 ? Math.round((S.correct / S.taps) * 100) : 0;
+          $("result-label").textContent = S.practice
+            ? "れんしゅう（" + PRACTICE_Q + "問）・ " + DIFF[S.difficulty].label + "の結果"
+            : S.timeLimit + "秒 ・ " + DIFF[S.difficulty].label + "の結果";
+          $("result-score").textContent = S.score;
+          $("stat-correct").textContent = S.correct;
+          $("stat-combo").textContent = S.maxCombo;
+          $("stat-acc").textContent = acc + "%";
+          /* 結果ビジュアル：正解率リングと、最大コンボを丸の数で */
+          $("acc-ring-num").textContent = acc + "%";
+          var ringFg = $("acc-ring-fg");
+          ringFg.style.strokeDashoffset = "276.5";
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              ringFg.style.strokeDashoffset = String(276.5 * (1 - acc / 100));
+            });
+          });
+          var dotsHtml = "";
+          var dotN = Math.min(S.maxCombo, 20);
+          for (var di = 0; di < dotN; di++) dotsHtml += "<i></i>";
+          if (S.maxCombo > 20) dotsHtml += '<span class="cd-more">+' + (S.maxCombo - 20) + "</span>";
+          if (S.maxCombo === 0) dotsHtml = '<span style="font-size:13px;color:var(--ink-2)">コンボなし</span>';
+          $("combo-dots").innerHTML = dotsHtml;
+          $("stat-speed").textContent = S.correct > 0 ? (S.answerMs / S.correct / 1000).toFixed(1) : "―";
+          var isBest = false;
+          var prevBestScore = 0;
+          if (!S.practice) {
+            var saved = saveBest();
+            isBest = saved.isBest;
+            prevBestScore = saved.prevBestScore;
+          } else {
+            $("save-error").classList.add("hidden");
+          }
+          $("best-badge").classList.toggle("hidden", !isBest);
+          $("result-best").textContent = !S.practice && S.best > 0 ? "ベストスコア " + S.best + "点 ・ 正解 " + S.bestCorrect + "問（この設定）" : "";
+          renderPlayers();
+          renderAudResult();
+          renderConfuse();
+          renderResultTrail();
+          $("wipe-stamp").classList.toggle("hidden", !S.wiped);
+          var rank, comment;
+          if (S.practice) {
+            if (acc >= 95) { rank = "テレパシー級の連携"; comment = "ほぼ完璧な聞き取りです。そのままスコアアタックに挑戦してみてください。"; }
+            else if (acc >= 85) { rank = "阿吽の呼吸"; comment = "伝え方のコツが掴めてきたはず。ミスした色の名前を振り返ると次が速くなります。"; }
+            else if (acc >= 70) { rank = "息が合ってきた"; comment = "役割交代のあとが伸びどころ。選び手のときの聞き取り方を、読み手のときに活かせていますか。"; }
+            else if (acc >= 50) { rank = "手探りの連携"; comment = "色の名前のズレが出やすいところです。「あお」と「みずいろ」をどう言い分けるか、2人で相談してみてください。"; }
+            else { rank = "まずは声を出すところから"; comment = "読み手は大きめの声ではっきりと、選び手は迷ったら近い色から。それだけで一気に伸びます。"; }
+          } else {
+            var f = S.timeLimit / 60;
+            if (S.correct >= Math.round(30 * f)) { rank = "テレパシー級の連携"; comment = "言葉が追いつかない速さです。似た色の呼び分けを2人で決めると、さらに伸びます。"; }
+            else if (S.correct >= Math.round(22 * f)) { rank = "阿吽の呼吸"; comment = "伝え方のコツが掴めてきたはず。ミスした色の名前を振り返ると次が速くなります。"; }
+            else if (S.correct >= Math.round(14 * f)) { rank = "息が合ってきた"; comment = "役割交代のあとが伸びどころ。選び手のときの聞き取り方を、読み手のときに活かせていますか。"; }
+            else if (S.correct >= Math.round(7 * f)) { rank = "手探りの連携"; comment = "色の名前のズレが出やすいところです。「あお」と「みずいろ」をどう言い分けるか、2人で相談してみてください。"; }
+            else { rank = "まずは声を出すところから"; comment = "読み手は大きめの声ではっきりと、選び手は迷ったら近い色から。それだけで一気に伸びます。"; }
+          }
+          if (S.wiped) {
+            var bnd = DIFF[S.difficulty].bounds;
+            comment = S.correct < bnd[1]
+              ? (S.heartsMax > 1 ? "3回目のミスで全滅。" : "たった1回のミスで全滅。") + "WAVE " + (S.correct < bnd[0] ? 2 : 3) + "まであと" + ((S.correct < bnd[0] ? bnd[0] : bnd[1]) - S.correct) + "問でした。"
+              : "WAVE 3でのミスで全滅。ここまで来たら、あとは生き残るだけです。";
+          }
+          $("result-rank").textContent = rank;
+          $("result-comment").textContent = comment;
+          /* もう一回の理由を数字1つで */
+          var nextEl = $("result-next");
+          var nextText = "";
+          if (S.practice) {
+            var misses = S.taps - S.correct;
+            nextText = misses > 0 ? "ミスあと" + misses + "回を消せば完璧！" : "ノーミス！次はスコアアタックへ";
+          } else if (isBest && prevBestScore > 0) {
+            nextText = "ベストを" + (S.score - prevBestScore) + "点更新！";
+          } else if (isBest) {
+            nextText = "次は" + (S.score + 1) + "点超えが目標";
+          } else if (S.best > S.score) {
+            nextText = "あと" + (S.best - S.score + 1) + "点でベスト更新";
+          } else if (S.score > 0) {
+            nextText = "次は" + (S.score + 1) + "点超えが目標";
+          } else {
+            nextText = "まずは1問、正解から！";
+          }
+          if (S.wiped) {
+            var b2 = DIFF[S.difficulty].bounds;
+            nextText = S.correct < b2[1]
+              ? "次はWAVE " + (S.correct < b2[0] ? 2 : 3) + "まで生き残ろう！"
+              : "次はWAVE 3で全滅回避！";
+          }
+          nextEl.textContent = nextText;
+          nextEl.classList.remove("hidden");
+          showScreen("result");
+          /* スコアのカウントアップと紙吹雪 */
+          var scoreEl = $("result-score");
+          if (reduceMotion || S.score === 0) {
+            scoreEl.textContent = S.score;
+          } else {
+            var t0 = null;
+            var stepCount = function (ts) {
+              if (!t0) t0 = ts;
+              var k = Math.min(1, (ts - t0) / 750);
+              scoreEl.textContent = Math.round(S.score * (1 - Math.pow(1 - k, 3)));
+              if (k < 1) requestAnimationFrame(stepCount);
+            };
+            requestAnimationFrame(stepCount);
+            var head = $("result-head");
+            var hexes = BASIC.map(function (id) { return COLORS[id].hex; });
+            for (var ci = 0; ci < 26; ci++) {
+              var piece = document.createElement("span");
+              piece.className = "burst-dot";
+              piece.style.left = (2 + Math.random() * 96) + "%";
+              piece.style.top = "-14px";
+              piece.style.background = hexes[ci % hexes.length];
+              head.appendChild(piece);
+              (function (el) {
+                var anim = el.animate([
+                  { transform: "translateY(0) rotate(0deg)", opacity: 1 },
+                  { transform: "translateY(" + (170 + Math.random() * 130) + "px) rotate(" + (220 + Math.random() * 320) + "deg)", opacity: 0 }
+                ], { duration: 950 + Math.random() * 550, delay: Math.random() * 220, easing: "cubic-bezier(.2,.7,.4,1)" });
+                anim.onfinish = function () { el.remove(); };
+              })(piece);
+            }
+          }
+        }
+        function renderResultTrail() {
+          var box = $("result-trail");
+          box.innerHTML = S.trail.length
+            ? S.trail.map(function (t) {
+                return '<i class="' + (t.ok ? "" : "miss") + '" title="' + COLORS[t.id].name + '" style="background:' + COLORS[t.id].hex + '"></i>';
+              }).join("")
+            : '<span class="trail-none">まだ軌跡がありません</span>';
+          var row = $("aud-trail-row");
+          row.classList.toggle("hidden", !S.audience || !S.audTrail.length);
+          $("aud-trail").innerHTML = S.audTrail.map(function (t) {
+            return '<i class="' + (t.ok ? "hit" : "miss") + '" title="' + COLORS[t.id].name + '" style="background:' + COLORS[t.id].hex + '"></i>';
+          }).join("");
+        }
+        function renderConfuse() {
+          var counts = {};
+          for (var i = 0; i < S.missLog.length; i++) {
+            var k = S.missLog[i].target + ">" + S.missLog[i].tapped;
+            counts[k] = (counts[k] || 0) + 1;
+          }
+          var pairs = Object.keys(counts).map(function (k) {
+            var p = k.split(">");
+            return { target: p[0], tapped: p[1], n: counts[k] };
+          }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+          var list = $("confuse-list");
+          if (!pairs.length) {
+            list.innerHTML = '<div class="confuse-none">ミスなし。色の名前と聞き取りがぴったり合っていました。</div>';
+            return;
+          }
+          list.innerHTML = pairs.map(function (p) {
+            return '<div class="confuse-item"><span>「' + COLORS[p.target].name + '」のつもりが</span>' +
+              '<span class="chip" style="background:' + COLORS[p.tapped].hex + '"></span>' +
+              '<span>' + COLORS[p.tapped].name + '</span>' +
+              '<span class="cnt">×' + p.n + '</span></div>';
+          }).join("");
+        }
+        function renderPlayers() {
+          ["top", "bottom"].forEach(function (k) {
+            var p = S.pStats[k];
+            $("p-" + k + "-correct").textContent = p.correct;
+            $("p-" + k + "-miss").textContent = p.miss;
+            $("p-" + k + "-combo").textContent = p.bestCombo;
+            $("p-" + k + "-speed").textContent = p.correct > 0 ? (p.ms / p.correct / 1000).toFixed(1) : "―";
+          });
+        }
+        function bestKey() { return S.timeLimit + "-" + S.difficulty; }
+        /* ベスト更新。失敗したら結果画面に再試行を出す（成功するまで消さない） */
+        function saveBest() {
+          try {
+            var key = bestKey();
+            var prev = S.bests[key];
+            var prevBestScore = prev ? prev.score : 0;
+            var isBest = false;
+            if (S.score > 0 && (!prev || S.score > prev.score)) {
+              S.bests[key] = { score: S.score, correct: S.correct };
+              isBest = true;
+            }
+            refreshBest();
+            $("save-error").classList.add("hidden");
+            $("result-best").textContent = S.best > 0 ? "ベストスコア " + S.best + "点 ・ 正解 " + S.bestCorrect + "問（この設定）" : "";
+            $("best-badge").classList.toggle("hidden", !isBest);
+            return { isBest: isBest, prevBestScore: prevBestScore };
+          } catch (err) {
+            $("save-error").classList.remove("hidden");
+            return { isBest: false, prevBestScore: 0 };
+          }
+        }
+        function refreshBest() {
+          var b = S.bests[bestKey()];
+          S.best = b ? b.score : 0;
+          S.bestCorrect = b ? b.correct : 0;
+          updateStartBest();
+        }
+        function updateStartBest() {
+          var el = $("start-best");
+          if (S.best > 0) {
+            el.textContent = "ベストスコア " + S.best + "点 ・ 正解 " + S.bestCorrect + "問（" + S.timeLimit + "秒・" + DIFF[S.difficulty].label + "）";
+            el.classList.remove("hidden");
+          } else {
+            el.classList.add("hidden");
+          }
+        }
+        function quitToStart() {
+          S.phase = "idle";
+          stopTimer();
+          clearAdvance();
+          if (countTimer) { clearInterval(countTimer); countTimer = null; }
+          $("board").classList.remove("playing");
+          $("overlay-pause").classList.add("hidden");
+          $("overlay-swap").classList.add("hidden");
+          $("overlay-count").classList.add("hidden");
+          showScreen("start");
+        }
+
+        /* ---------- スタート画面の動くデモ ---------- */
+        var DEMO = [
+          { word: "みずいろ", wordColor: "#1f8fc4", cards: ["ao", "mizuiro", "midori", "kiiro"], hit: 1 },
+          { word: "あか", wordColor: "#d92c2c", cards: ["kiiro", "midori", "aka", "pink"], hit: 2 },
+          { word: "オレンジ", wordColor: "#d96a12", cards: ["orange", "murasaki", "ao", "midori"], hit: 0 },
+          { word: "むらさき", wordColor: "#7d3fb3", cards: ["pink", "kiiro", "ao", "murasaki"], hit: 3 }
+        ];
+        var demoIdx = 0, demoTimer = null, demoPhaseTimer = null;
+        var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        function demoBurst(stage, d) {
+          if (reduceMotion) return;
+          var hexes = d.cards.map(function (id) { return COLORS[id].hex; });
+          for (var i = 0; i < 16; i++) {
+            var c = document.createElement("span");
+            c.className = "burst-dot";
+            c.style.left = (18 + Math.random() * 64) + "%";
+            c.style.top = (46 + Math.random() * 22) + "%";
+            c.style.background = hexes[i % hexes.length];
+            stage.appendChild(c);
+            (function (el) {
+              var dx = (Math.random() - 0.5) * 190;
+              var anim = el.animate([
+                { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+                { transform: "translate(" + dx + "px," + (-46 - Math.random() * 70) + "px) rotate(" + (160 + Math.random() * 260) + "deg)", opacity: 0 }
+              ], { duration: 620 + Math.random() * 320, easing: "cubic-bezier(.2,.7,.4,1)" });
+              anim.onfinish = function () { el.remove(); };
+            })(c);
+          }
+        }
+        function renderDemo() {
+          var d = DEMO[demoIdx % DEMO.length];
+          var stage = $("demo-stage"); if (!stage) return;
+          var wordEl = $("demo-word");
+          wordEl.textContent = d.word;
+          wordEl.style.color = d.wordColor;
+          wordEl.classList.remove("pop-in"); void wordEl.offsetWidth; wordEl.classList.add("pop-in");
+          $("demo-voice").textContent = "「" + d.word + "！」";
+          var spans = $("demo-cards").children;
+          for (var i = 0; i < spans.length; i++) {
+            spans[i].style.background = COLORS[d.cards[i]].hex;
+            spans[i].classList.remove("ds-hit");
+          }
+          $("demo-aud-chips").innerHTML = d.cards.map(function (id) {
+            return '<span class="ds-aud-chip"><i style="background:' + COLORS[id].hex + '"></i><span>' + COLORS[id].name + "</span></span>";
+          }).join("");
+          stage.classList.remove("hit");
+          stage.classList.add("speaking");
+          if (demoPhaseTimer) clearTimeout(demoPhaseTimer);
+          demoPhaseTimer = setTimeout(function () {
+            if (spans[d.hit]) spans[d.hit].classList.add("ds-hit");
+            var audChips = $("demo-aud-chips").children;
+            if (audChips[d.hit]) audChips[d.hit].classList.add("ds-aud-hit");
+            stage.classList.add("hit");
+            demoBurst(stage, d);
+          }, reduceMotion ? 0 : 1150);
+        }
+        function startDemo() {
+          renderDemo();
+          if (reduceMotion) return;
+          if (demoTimer) clearInterval(demoTimer);
+          demoTimer = setInterval(function () {
+            if (S.phase !== "idle") return;
+            demoIdx++;
+            renderDemo();
+          }, 3100);
+        }
+        startDemo();
+
+        /* ---------- イベント ---------- */
+        function updateSettingSummary() {
+          var el = $("setting-summary"); if (!el) return;
+          el.textContent = (S.practice ? "れんしゅう15問" : S.timeLimit + "秒") + "・" + DIFF[S.difficulty].label +
+            "・" + (S.practice ? "時間なし" : "スコアアタック") +
+            "・" + (S.mode === "face" ? "向かい合って" : "同じ向き") +
+            (S.audience ? "・観客あり" : "");
+        }
+        function setTimeLimit(t) {
+          S.timeLimit = t;
+          [30, 60, 90].forEach(function (v) {
+            $("time-" + v).setAttribute("aria-checked", v === t ? "true" : "false");
+          });
+          refreshBest();
+          updateSettingSummary();
+        }
+        $("time-30").addEventListener("click", function () { setTimeLimit(30); });
+        $("time-60").addEventListener("click", function () { setTimeLimit(60); });
+        $("time-90").addEventListener("click", function () { setTimeLimit(90); });
+        function setDifficulty(d) {
+          S.difficulty = d;
+          ["easy", "normal", "hard"].forEach(function (v) {
+            $("diff-" + v).setAttribute("aria-checked", v === d ? "true" : "false");
+          });
+          refreshBest();
+          updateSettingSummary();
+        }
+        $("diff-easy").addEventListener("click", function () { setDifficulty("easy"); });
+        $("diff-normal").addEventListener("click", function () { setDifficulty("normal"); });
+        $("diff-hard").addEventListener("click", function () { setDifficulty("hard"); });
+        function setPractice(p) {
+          S.practice = p;
+          $("play-score").setAttribute("aria-checked", p ? "false" : "true");
+          $("play-practice").setAttribute("aria-checked", p ? "true" : "false");
+          /* れんしゅうでは制限時間を使わないので、選択肢ごと無効化して状態を見せる */
+          [30, 60, 90].forEach(function (v) { $("time-" + v).disabled = p; });
+          $("time-seg").classList.toggle("is-off", p);
+          $("time-label").classList.toggle("off", p);
+          $("time-off-note").classList.toggle("hidden", !p);
+          updateSettingSummary();
+        }
+        $("play-score").addEventListener("click", function () { setPractice(false); });
+        $("play-practice").addEventListener("click", function () { setPractice(true); });
+        $("mode-face").addEventListener("click", function () {
+          S.mode = "face";
+          $("mode-face").setAttribute("aria-checked", "true");
+          $("mode-same").setAttribute("aria-checked", "false");
+          updateSettingSummary();
+        });
+        $("mode-same").addEventListener("click", function () {
+          S.mode = "same";
+          $("mode-same").setAttribute("aria-checked", "true");
+          $("mode-face").setAttribute("aria-checked", "false");
+          updateSettingSummary();
+        });
+        function setAudience(on) {
+          S.audience = on;
+          $("aud-on").setAttribute("aria-checked", on ? "true" : "false");
+          $("aud-off").setAttribute("aria-checked", on ? "false" : "true");
+          updateSettingSummary();
+        }
+        updateSettingSummary();
+        $("aud-on").addEventListener("click", function () { setAudience(true); });
+        $("aud-off").addEventListener("click", function () { setAudience(false); });
+        $("btn-start").addEventListener("click", startGame);
+        $("btn-again").addEventListener("click", startGame);
+        $("btn-save-retry").addEventListener("click", function () { saveBest(); });
+        $("btn-home").addEventListener("click", quitToStart);
+        $("btn-sound").addEventListener("click", function () {
+          S.sound = !S.sound;
+          this.textContent = S.sound ? "音ON" : "音OFF";
+          this.setAttribute("aria-pressed", S.sound ? "true" : "false");
+          if (S.sound) sndTick();
+        });
+        function pauseGame() {
+          if (S.phase !== "play" && S.phase !== "swap" && S.phase !== "count") return;
+          S.phaseBeforePause = S.phase;
+          S.phase = "pause";
+          S.pausedAt = Date.now();
+          activePointers.card = {}; activePointers.aud = {};
+          if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+          if (countTimer) { clearInterval(countTimer); countTimer = null; }
+          refreshAudState();
+          $("overlay-pause").classList.remove("hidden");
+        }
+        function resumeGame() {
+          $("overlay-pause").classList.add("hidden");
+          if (S.phase !== "pause") return;
+          /* 停止していた時間は回答時間に含めない */
+          if (S.qStart && S.pausedAt) S.qStart += Date.now() - S.pausedAt;
+          S.pausedAt = 0;
+          if (S.phaseBeforePause === "swap") {
+            S.phase = "play";
+            S.readerOnTop = !S.readerOnTop;
+            $("overlay-swap").classList.add("hidden");
+            nextQuestion();
+          } else if (S.phaseBeforePause === "count") {
+            S.phase = "count";
+            countTimer = setInterval(countTick, 750);
+          } else {
+            S.phase = "play";
+            refreshAudState();
+            if (advancePending) scheduleAdvance(180);
+          }
+        }
+        $("btn-pause").addEventListener("click", pauseGame);
+        $("btn-resume").addEventListener("click", resumeGame);
+        /* タブ非表示・画面遷移では自動で一時停止し、タイマーを進めない */
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) pauseGame();
+        });
+        window.addEventListener("pagehide", pauseGame);
+        /* 長押しでメニューや選択が出て判定を邪魔しないようにする */
+        $("board").addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        $("aud-bar").addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        /* キーボード操作：数字キーでカード選択、Escで一時停止／再開、矢印キーで設定切替 */
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Tab") { S.keyboardMode = true; return; }
+          if (e.key === "Escape") {
+            if (S.phase === "pause") $("btn-resume").click();
+            else if (S.phase === "play" || S.phase === "swap" || S.phase === "count") $("btn-pause").click();
+            return;
+          }
+          var radio = e.target && e.target.getAttribute && e.target.getAttribute("role") === "radio" ? e.target : null;
+          if (radio && (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowUp")) {
+            var group = radio.closest('[role="radiogroup"]');
+            if (!group) return;
+            var btns = Array.prototype.filter.call(group.querySelectorAll('[role="radio"]'), function (b) { return !b.disabled; });
+            var idx = btns.indexOf(radio);
+            if (idx === -1 || !btns.length) return;
+            e.preventDefault();
+            var dir = (e.key === "ArrowRight" || e.key === "ArrowDown") ? 1 : -1;
+            var next = btns[(idx + dir + btns.length) % btns.length];
+            next.focus();
+            next.click();
+            return;
+          }
+          if (S.phase === "play" && /^[1-6]$/.test(e.key)) {
+            var cards = document.querySelectorAll(".card");
+            var card = cards[Number(e.key) - 1];
+            if (card && !card.disabled) { S.keyboardMode = true; card.click(); }
+          }
+        });
+        $("btn-quit").addEventListener("click", quitToStart);
+      })();
+    </script>
+  </body>
+</html>

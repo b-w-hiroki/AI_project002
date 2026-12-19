@@ -1,0 +1,310 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  /* Arcade stage: deep indigo in both system modes, by design. The white
+     question card and the four game colors carry the contrast. */
+  --bg: #f6efe0;
+  --surface: #fffaf0;
+  --text: #2b2620;
+  --dim: #6f665c;
+  --border: #e0d2b8;
+  --accent: #2a729f;
+  --on-accent: #ffffff;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  /* Rounded, highly legible gothic first; Meiryo covers Windows without
+     Yu Gothic. Numbers stay tabular everywhere so scores/timers don't jitter. */
+  font-family:
+    "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  background: var(--bg);
+}
+
+/* Game surface: no double-tap zoom, no text selection mid-play. */
+.game-surface {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Long-press must not pop the iOS callout / text menu mid-game. */
+  -webkit-touch-callout: none;
+}
+
+/* Keyboard players need to see where focus is. */
+.game-surface button:focus-visible {
+  outline: 3px solid #2a729f;
+  outline-offset: 2px;
+}
+
+/* Subtle dot grid + drifting color specks behind the play field. */
+.stage-dots {
+  background-image: radial-gradient(
+    circle,
+    rgba(43, 38, 32, 0.07) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 26px 26px;
+}
+
+@keyframes drift {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--speck-opacity, 0.35);
+  }
+  88% {
+    opacity: var(--speck-opacity, 0.35);
+  }
+  100% {
+    transform: translateY(-46vh) rotate(160deg);
+    opacity: 0;
+  }
+}
+.speck {
+  animation: drift linear infinite;
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.55);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop-in {
+  animation: pop-in 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-9px);
+  }
+  45% {
+    transform: translateX(8px);
+  }
+  70% {
+    transform: translateX(-5px);
+  }
+  88% {
+    transform: translateX(3px);
+  }
+}
+.shake-x {
+  animation: shake-x 0.34s ease-in-out both;
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateY(6px) scale(0.8);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  100% {
+    transform: translateY(-52px) scale(1);
+    opacity: 0;
+  }
+}
+.float-up {
+  animation: float-up 0.75s ease-out both;
+}
+
+@keyframes particle-fly {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.35);
+    opacity: 0;
+  }
+}
+.particle {
+  animation: particle-fly 0.58s cubic-bezier(0.1, 0.8, 0.4, 1) both;
+}
+
+@keyframes switch-slam {
+  0% {
+    transform: translate(-50%, -50%) scale(1.65) rotate(-2deg);
+    opacity: 0;
+  }
+  45% {
+    transform: translate(-50%, -50%) scale(0.94) rotate(1deg);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.05) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+.switch-slam {
+  animation: switch-slam 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes banner-flip {
+  0% {
+    transform: rotateX(88deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+.banner-flip {
+  animation: banner-flip 0.34s ease-out both;
+  transform-origin: center;
+}
+
+@keyframes fever-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 3px #ffd60a,
+      0 0 22px rgba(255, 214, 10, 0.55);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 5px #ff9f1a,
+      0 0 38px rgba(255, 159, 26, 0.8);
+  }
+}
+.fever-frame {
+  animation: fever-pulse 0.55s ease-in-out infinite;
+}
+
+@keyframes combo-thump {
+  0% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.combo-thump {
+  animation: combo-thump 0.2s ease-out both;
+}
+
+@keyframes celebrate-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.5deg);
+  }
+}
+.celebrate {
+  animation: celebrate-bounce 0.6s ease-in-out 4;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-12px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(150px) rotate(340deg);
+    opacity: 0;
+  }
+}
+.confetti-piece {
+  animation: confetti-fall 1.5s ease-in both;
+}
+
+@keyframes rise-in {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.rise-in {
+  animation: rise-in 0.38s ease-out both;
+}
+
+/* Chunky arcade button press. */
+.btn-press {
+  transition:
+    transform 0.06s ease,
+    filter 0.06s ease,
+    box-shadow 0.06s ease;
+}
+.btn-press:active:not(:disabled) {
+  transform: translateY(4px);
+  filter: brightness(1.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speck,
+  .pop-in,
+  .shake-x,
+  .float-up,
+  .particle,
+  .switch-slam,
+  .banner-flip,
+  .fever-frame,
+  .combo-thump,
+  .celebrate,
+  .confetti-piece,
+  .rise-in {
+    animation: none;
+  }
+  .btn-press {
+    transition: none;
+  }
+}
+
+@keyframes bird-bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+.bird-bob { animation: bird-bob 1.6s ease-in-out infinite; }
+@keyframes bird-laugh { 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(5deg) translateY(-2px)} }
+.bird-laugh { animation: bird-laugh 0.28s ease-in-out 4; }
+@media (prefers-reduced-motion: reduce){ .bird-bob,.bird-laugh{animation:none} }

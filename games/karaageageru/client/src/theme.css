@@ -1,0 +1,146 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 17px;
+  --text-lg--line-height: 28px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 32px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 32px;
+  --text-5xl--line-height: 52px;
+}
+
+/* あおまる商店街 共通型紙（色の配分）:
+   支配色 紙 #fffaf0 が画面の60〜70%、副色 墨＋鳥青が20〜30%。
+   背景の建物・のれん・日よけは淡い青灰 #d9e7ee、カウンターは
+   低彩度の木 #93765a、油面は淡い暖色 #f2dfae に落とす。
+   黄 #f6b73c は差し色のみ（画面の10%以下）: 星・提灯の芯・
+   泡や油面の縁・下線など小面積だけに使う。
+   影は冷たい青灰 #3a4149 系、ハイライトは暖かい紙色。
+   からあげの揚げ色スケールだけが食材の色（判定色なので不変）。
+   The stage is a fixed illustrated scene, so it does not invert. */
+:root {
+  color-scheme: light;
+  --paper: #fffaf0;
+  --ink: #2b2118;
+  --blue: #3f9fd8;
+  --blue-dark: #256d9b;
+  --yellow: #f6b73c;
+  --pale: #d9e7ee;
+  --oil: #f2dfae;
+  --wood: #93765a;
+  --shadow: #3a4149;
+
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: #6a5747;
+  --border: var(--ink);
+  --accent: var(--blue-dark);
+  --on-accent: var(--paper);
+  --radius: 12px;
+  --space-surface: var(--paper);
+  --space-surface-alt: var(--paper);
+  --space-muted: var(--dim);
+  --space-border: var(--ink);
+  --space-accent: var(--blue-dark);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Zen Maru Gothic",
+    "M PLUS Rounded 1c", "Hiragino Sans", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Long-press must not raise the iOS callout / save-image sheet mid-game. */
+  -webkit-touch-callout: none;
+}
+
+/* Oil bubbles rising inside the oil surface */
+@keyframes bubble-rise {
+  0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translateY(-16px) scale(1.15); opacity: 0; }
+}
+/* Karaage bobbing in the oil */
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-4px) rotate(var(--tilt, 0deg)); }
+}
+/* Bird hop (fever / happy) */
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-9px) rotate(-3deg); }
+  70% { transform: translateY(0) rotate(2deg); }
+}
+/* Rank stamp landing on the result screen */
+@keyframes stamp-in {
+  0% { transform: scale(2.4) rotate(-24deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-10deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-10deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* のれん（布）が風で揺れる */
+@keyframes noren-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(2deg) translateY(1px); }
+}
+/* 揚げたての湯気 */
+@keyframes steam-rise {
+  0% { transform: translateY(10px) scale(0.8); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translateY(-22px) scale(1.15); opacity: 0; }
+}
+/* 提灯の灯りが呼吸する */
+@keyframes lantern-glow {
+  0%, 100% { transform: scale(1); opacity: 0.22; }
+  50% { transform: scale(1.18); opacity: 0.38; }
+}
+/* 星が1つずつ弾けて出る */
+@keyframes star-pop {
+  0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+  60% { transform: scale(1.45) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+/* 星3のとき星が降る */
+@keyframes sparkle-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(190px) rotate(160deg); opacity: 0; }
+}
+/* いま押すボタンが呼吸する（タイミングが合ったときだけ） */
+@keyframes now-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+/* あおまるの待機ゆれ */
+@keyframes bird-sway {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-3px) rotate(1.5deg); }
+}

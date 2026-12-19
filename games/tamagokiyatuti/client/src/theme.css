@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 18px;
+  --text-base--line-height: 26px;
+  --text-lg: 24px;
+  --text-lg--line-height: 32px;
+  --text-xl: 36px;
+  --text-xl--line-height: 42px;
+  --text-2xl: 56px;
+  --text-2xl--line-height: 60px;
+}
+
+/* 全6色だけ。グラデーションなし。枠は墨3pxか無し。角丸は16px一種。 */
+:root {
+  color-scheme: light;
+  --sky: #8ed0f0;
+  --blue: #2b7cd3;
+  --yellow: #ffc93c;
+  --brown: #8a5a2b;
+  --white: #fffdf5;
+  --ink: #24313d;
+  --bg: var(--sky);
+  --surface: var(--white);
+  --text: var(--ink);
+  --dim: var(--ink);
+  --border: var(--ink);
+  --accent: var(--blue);
+  --on-accent: var(--white);
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c",
+    "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+  font-weight: 700;
+  background: var(--sky);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink) !important;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+@keyframes drop-hint {
+  0% { transform: translateY(-14px); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(26px); opacity: 0; }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.4) rotate(-8deg); }
+  60% { transform: scale(1.18) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes float-up {
+  0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); }
+  100% { transform: translate(-50%, -52px) scale(1); opacity: 0; }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px) rotate(-1deg); }
+  45% { transform: translateX(8px) rotate(1deg); }
+  70% { transform: translateX(-5px); }
+  90% { transform: translateX(3px); }
+}
+@keyframes fever-banner {
+  0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
+  35% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+  55% { transform: scale(1) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes star-spin {
+  from { transform: rotate(0deg) scale(0.6); opacity: 1; }
+  to { transform: rotate(70deg) scale(1.5); opacity: 0; }
+}
+
+.anim-bob { animation: bob 1.6s ease-in-out infinite; }
+.anim-drop-hint { animation: drop-hint 1.4s ease-in infinite; }
+.anim-pop-in { animation: pop-in 0.45s ease-out both; }
+.anim-float-up { animation: float-up 0.8s ease-out both; }
+.anim-shake { animation: shake 0.45s ease-in-out; }
+.anim-fever { animation: fever-banner 1.4s ease-out both; }
+.anim-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+.anim-star { animation: star-spin 0.5s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-drop-hint, .anim-pop-in, .anim-float-up,
+  .anim-shake, .anim-fever, .anim-wiggle, .anim-star {
+    animation: none;
+  }
+}

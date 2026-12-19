@@ -1,0 +1,333 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  /* 見出し・本文とも、丸みのある読みやすいゴシックを優先する */
+  --font-display: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-body: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  /* 900は丸ゴシックで字が潰れるため、最太でも800に抑える */
+  --font-weight-black: 800;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #0b1026;
+  --surface: #161d3d;
+  --surface2: #1e2752;
+  --text: #fff8e7;
+  --dim: #aeb8c8;
+  --border: #2c3766;
+  --accent: #f5b301;
+  --on-accent: #231a00;
+  --accent-ink: #231a00;
+  --coral: #e4572e;
+  --teal: #1b9aaa;
+  --paper: #fff8e7;
+  --paper-ink: #1c1c2e;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: var(--font-body);
+  /* 得点・問数などの数字を等幅にして読みやすく、桁の揺れも防ぐ */
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  /* 得点・タイマーの数字が桁ごとに揺れないよう等幅数字にする */
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- タイトル画面：盤面・鳥・めくれるカードが主役 ---- */
+.hero-title {
+  text-shadow: 5px 5px 0 var(--coral);
+  letter-spacing: 0.02em;
+}
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-rise { animation: hero-rise 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+
+/* 盤面のマスが波のように光る */
+@keyframes tile-wave {
+  0%, 100% { filter: brightness(1); transform: translateY(0); }
+  12% { filter: brightness(1.22); transform: translateY(-4px); }
+  24% { filter: brightness(1); transform: translateY(0); }
+}
+.hero-tile { animation: tile-wave 3.6s ease-in-out infinite; }
+
+/* 問題カードがめくれる（7.2秒周期。鳥の跳ねと同期する） */
+.flip-scene { perspective: 900px; }
+@keyframes flip-loop {
+  0%, 34% { transform: rotateY(0deg) rotate(-4deg); }
+  46%, 82% { transform: rotateY(180deg) rotate(-4deg); }
+  94%, 100% { transform: rotateY(360deg) rotate(-4deg); }
+}
+.flip-card {
+  transform-style: preserve-3d;
+  animation: flip-loop 7.2s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back { transform: rotateY(180deg); }
+
+/* 鳥：カードがめくれる瞬間（周期の46%と94%付近）に跳ねる */
+@keyframes bird-hop {
+  0%, 38%, 58%, 86%, 100% { transform: translateY(0) rotate(0deg); }
+  46% { transform: translateY(-22px) rotate(-5deg); }
+  52% { transform: translateY(0) rotate(2deg); }
+  94% { transform: translateY(-16px) rotate(5deg); }
+}
+.bird-hop { animation: bird-hop 7.2s ease-in-out infinite; }
+@keyframes bird-tap {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(-30px) scale(0.96, 1.05) rotate(-6deg); }
+  65% { transform: translateY(2px) scale(1.06, 0.92); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.bird-tap { animation: bird-tap 0.55s ease-out both; }
+.bird-eye, .bird-wing { transform-box: fill-box; }
+.bird-eye { transform-origin: center; animation: bird-blink 4.4s ease-in-out infinite; }
+@keyframes bird-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+.bird-wing { transform-origin: 85% 15%; animation: bird-flap 7.2s ease-in-out infinite; }
+@keyframes bird-flap {
+  0%, 38%, 58%, 86%, 100% { transform: rotate(0deg); }
+  46%, 94% { transform: rotate(-38deg); }
+  52% { transform: rotate(10deg); }
+}
+@keyframes bubble-pop {
+  from { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(-4deg); }
+}
+.bubble-pop { animation: bubble-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+
+/* 結果画面：点差の数字がドンと出る */
+@keyframes margin-pop {
+  0% { opacity: 0; transform: scale(2.4) rotate(-6deg); }
+  60% { opacity: 1; transform: scale(0.94) rotate(1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+.margin-pop { animation: margin-pop 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) 0.25s both; }
+
+/* キーボード操作時の現在地を全画面で統一する */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+button {
+  touch-action: manipulation;
+  /* 長押しで文字選択・コールアウトが出てタップを取りこぼさない */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 背の低い画面（高さ約600px）ではタイルを44pxまで詰めて盤面を収める */
+:root {
+  --tile-min: 52px;
+}
+@media (max-height: 640px) {
+  :root {
+    --tile-min: 44px;
+  }
+}
+
+/* 問題カードの登場演出は1か所だけ、控えめに */
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-pop {
+  animation: modal-pop 0.22s ease-out;
+}
+
+/* 答えカード：下から滑り込む → 得点ボタンが少し遅れて出る（段階表示） */
+@keyframes answer-slide {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.answer-slide {
+  animation: answer-slide 0.32s ease-out both;
+}
+@keyframes award-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.award-rise {
+  animation: award-rise 0.3s ease-out 0.28s both;
+}
+
+/* 得点したマスへのスタンプ：少し大きく出て、定位置に収まる */
+@keyframes tile-stamp {
+  0% {
+    transform: scale(1.35) rotate(-6deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.94) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+.tile-stamp {
+  animation: tile-stamp 0.45s ease-out both;
+}
+
+/* ボードのタイル：押すと沈んで光る手応え */
+.board-tile {
+  transition:
+    transform 0.08s ease-out,
+    filter 0.08s ease-out,
+    box-shadow 0.08s ease-out;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+}
+.board-tile:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+.board-tile:not(:disabled):active {
+  transform: translateY(3px) scale(0.97);
+  filter: brightness(1.18);
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 0 0 3px rgba(245, 179, 1, 0.65);
+}
+
+/* 挑戦状マス：白い輪が静かに脈打って、盤面で目立つ */
+@keyframes challenge-pulse {
+  0%, 100% { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), 0 0 0 2px #fff8e7; }
+  50% { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.22), 0 0 0 4px #fff8e7, 0 0 14px rgba(255, 248, 231, 0.55); }
+}
+.challenge-tile { animation: challenge-pulse 1.6s ease-in-out infinite; }
+
+/* 優勝演出のマーキーライト：交互に点滅する電球 */
+@keyframes marquee-blink {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.25);
+  }
+  50% {
+    opacity: 0.3;
+    filter: brightness(0.8);
+  }
+}
+.marquee-light {
+  animation: marquee-blink 0.9s ease-in-out infinite;
+}
+.marquee-light-alt {
+  animation-delay: 0.45s;
+}
+
+/* 答えの長押し：長押しメニュー・文字選択を出さない */
+.hold-reveal {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 短いタップで終わったときの「押し続けて」の合図 */
+@keyframes hold-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.hold-shake { animation: hold-shake 0.18s ease-in-out 2; }
+
+/* タイマー終了の合図 */
+@keyframes timer-done {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+.timer-done {
+  animation: timer-done 0.5s ease-in-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-pop,
+  .answer-slide,
+  .award-rise,
+  .tile-stamp,
+  .marquee-light,
+  .timer-done,
+  .hero-rise,
+  .hero-tile,
+  .flip-card,
+  .bird-hop,
+  .bird-tap,
+  .bird-eye,
+  .bird-wing,
+  .bubble-pop,
+  .margin-pop,
+  .challenge-tile,
+  .hold-shake {
+    animation: none;
+  }
+  .board-tile {
+    transition: none;
+  }
+  .board-tile:not(:disabled):active {
+    transform: none;
+  }
+}

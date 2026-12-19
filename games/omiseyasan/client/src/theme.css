@@ -1,0 +1,310 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #e8d3a8;
+  --surface: #fff6e5;
+  --text: #33241a;
+  --dim: #7a6753;
+  --border: #e3cfab;
+  --accent: #1c6b52;
+  --on-accent: #ffffff;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: light;
+    --bg: #241a12;
+    --surface: #fff6e5;
+    --text: #33241a;
+    --dim: #7a6753;
+    --border: #e3cfab;
+    --accent: #1c6b52;
+    --on-accent: #ffffff;
+  }
+}
+
+@layer base {
+  html, body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+    font-family: inherit;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+    /* Long-press must not raise the callout menu or select the label
+       mid-game; a held tap is just a tap. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button:active { transform: translateY(1px) scale(0.985); }
+}
+
+/* ---- game motion ----
+   Transform/opacity only. Entrances land with a squash, success hops,
+   failure shakes once and settles. Easings: out-back for pops,
+   out-cubic for travel, in-out for ambient sway. */
+@keyframes om-pop {
+  0% { transform: scale(0.3) translateY(6px); opacity: 0; }
+  55% { transform: scale(1.16) translateY(-2px); opacity: 1; }
+  78% { transform: scale(0.94) translateY(0); }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes om-enter {
+  from { transform: translateY(26px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes om-happy {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-11px) scale(0.96, 1.05); }
+  55% { transform: translateY(0) scale(1.07, 0.92); }
+  75% { transform: translateY(-5px) scale(0.98, 1.02); }
+}
+@keyframes om-angry {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-3px) rotate(-1.6deg); }
+  75% { transform: translateX(3px) rotate(1.6deg); }
+}
+@keyframes om-float-up {
+  0% { transform: translate(-50%, 8px) scale(0.7); opacity: 0; }
+  16% { opacity: 1; transform: translate(-50%, -2px) scale(1.14); }
+  30% { transform: translate(-50%, -8px) scale(1); }
+  100% { transform: translate(-50%, -52px) scale(1); opacity: 0; }
+}
+@keyframes om-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-7px); }
+  42% { transform: translateX(6px); }
+  66% { transform: translateX(-4px); }
+  86% { transform: translateX(2px); }
+}
+@keyframes om-stamp {
+  0% { transform: scale(2.4) rotate(-20deg); opacity: 0; }
+  55% { transform: scale(0.9) rotate(-8deg); opacity: 1; }
+  76% { transform: scale(1.06) rotate(-8deg); }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+@keyframes om-confetti {
+  0% { transform: translateY(-12px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(340px) rotate(560deg); opacity: 0; }
+}
+/* Fever frame is static on purpose: animating a full-screen box-shadow
+   repaints the whole game board every frame and can stall taps. */
+@keyframes om-blink-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes om-rise {
+  from { transform: translateY(16px) scale(0.97); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes om-sales-pop {
+  0% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes om-marker-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3.5px); }
+}
+@keyframes om-serve-ready {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.018); }
+}
+
+.om-pop { animation: om-pop 0.34s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.om-enter { animation: om-enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.om-happy { animation: om-happy 0.6s cubic-bezier(0.34, 1.3, 0.64, 1) 2; transform-origin: 50% 100%; }
+.om-angry { animation: om-angry 0.16s ease-in-out 4; }
+.om-float-up { animation: om-float-up 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.om-shake { animation: om-shake 0.42s cubic-bezier(0.36, 0, 0.2, 1); }
+.om-stamp { animation: om-stamp 0.5s cubic-bezier(0.34, 1.3, 0.64, 1) 0.3s both; }
+.om-fever { box-shadow: 0 0 0 4px #f4b41a, 0 0 26px 6px rgba(244,180,26,0.55); }
+.om-blink { animation: om-blink-soft 0.8s ease-in-out infinite; }
+.om-rise { animation: om-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.om-confetti-piece { animation: om-confetti 2.4s cubic-bezier(0.3, 0.4, 0.6, 1) both; }
+.om-sales-pop { animation: om-sales-pop 0.32s cubic-bezier(0.34, 1.5, 0.64, 1) both; transform-origin: 0 60%; }
+.om-marker-bob { animation: om-marker-bob 0.9s ease-in-out infinite; }
+.om-serve-ready { animation: om-serve-ready 1.1s ease-in-out infinite; }
+
+/* ---- layered stage motion ----
+   Each layer keeps its own tempo: far street drifts, mid props tick/sway
+   slowly, near birds bob, foreground lanterns and leaves swing widest. */
+@keyframes om-window-flow {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes om-lamp-sway {
+  0%, 100% { transform: rotate(3.2deg); }
+  50% { transform: rotate(-3.2deg); }
+}
+@keyframes om-lamp-glow {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.78; }
+}
+@keyframes om-noren-sway {
+  0%, 100% { transform: rotate(0.9deg); }
+  50% { transform: rotate(-0.9deg); }
+}
+@keyframes om-leaf-sway {
+  0%, 100% { transform: rotate(1.4deg); }
+  50% { transform: rotate(-1.1deg); }
+}
+@keyframes om-plant-sway {
+  0%, 100% { transform: rotate(1.8deg); }
+  50% { transform: rotate(-1.8deg); }
+}
+@keyframes om-clock-hand {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+/* Near layer: waiting customers breathe; entry hops in and lands with a
+   squash; happy exit bounces away, angry exit stomps off. */
+@keyframes om-idle-bob {
+  0%, 100% { transform: translateY(0) rotate(-0.7deg) scale(1, 1); }
+  50% { transform: translateY(-3.5px) rotate(0.7deg) scale(0.99, 1.015); }
+}
+@keyframes om-impatience {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg); }
+  50% { transform: translateY(-2px) rotate(1.6deg); }
+}
+@keyframes om-walk-in {
+  0% { transform: translateX(38px) translateY(0) scale(1, 1); opacity: 0; }
+  22% { transform: translateX(27px) translateY(-7px) scale(0.97, 1.04); opacity: 1; }
+  44% { transform: translateX(17px) translateY(0) scale(1.06, 0.92); }
+  64% { transform: translateX(8px) translateY(-6px) scale(0.98, 1.03); }
+  84% { transform: translateX(2px) translateY(0) scale(1.05, 0.94); opacity: 1; }
+  100% { transform: translateX(0) translateY(0) scale(1, 1); opacity: 1; }
+}
+@keyframes om-exit-happy {
+  0% { transform: translateY(0) scale(1, 1); opacity: 1; }
+  26% { transform: translateY(-13px) scale(0.95, 1.06); opacity: 1; }
+  48% { transform: translateX(-15px) translateY(0) scale(1.07, 0.91); opacity: 1; }
+  72% { transform: translateX(-30px) translateY(-9px) scale(0.97, 1.04); opacity: 0.75; }
+  100% { transform: translateX(-48px) translateY(0) scale(1, 1); opacity: 0; }
+}
+@keyframes om-exit-angry {
+  0% { transform: translateX(0) translateY(0); opacity: 1; }
+  14% { transform: translateX(3px) translateY(-3px); }
+  28% { transform: translateX(-3px) translateY(0); }
+  46% { transform: translateX(14px) translateY(-4px); opacity: 1; }
+  68% { transform: translateX(28px) translateY(0); opacity: 0.8; }
+  100% { transform: translateX(50px) translateY(-2px); opacity: 0; }
+}
+/* Clerk bird: idle breathing, a hop-and-present motion on serve. */
+@keyframes om-clerk-idle {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-2.5px) scale(0.99, 1.02); }
+}
+@keyframes om-clerk-serve {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  28% { transform: translateY(-13px) translateX(11px) rotate(6deg) scale(0.96, 1.05); }
+  52% { transform: translateY(0) translateX(15px) rotate(3deg) scale(1.06, 0.93); }
+  74% { transform: translateY(-6px) translateX(6px) rotate(-2deg) scale(0.98, 1.02); }
+  100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+}
+@keyframes om-wing-wave {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-42deg); }
+  58% { transform: rotate(16deg); }
+  80% { transform: rotate(-26deg); }
+}
+/* Foreground FX: sparkle burst on serve, slow fever light rays. */
+@keyframes om-spark {
+  0% { transform: translate(0, 0) scale(0.35) rotate(0deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.2) rotate(130deg); opacity: 0; }
+}
+@keyframes om-fever-rays {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes om-tray-nudge {
+  0%, 100% { transform: translateY(0); }
+  38% { transform: translateY(-3.5px); }
+  68% { transform: translateY(1px); }
+}
+
+.om-window-flow { animation: om-window-flow 30s linear infinite; }
+.om-lamp-sway { transform-origin: 50% 0; animation: om-lamp-sway 5.2s ease-in-out infinite; }
+.om-lamp-glow { animation: om-lamp-glow 3.6s ease-in-out infinite; }
+.om-noren-sway { animation: om-noren-sway 4.4s ease-in-out infinite; }
+.om-leaf-sway { animation: om-leaf-sway 6.4s ease-in-out infinite; }
+.om-plant-sway { animation: om-plant-sway 5.6s ease-in-out infinite; }
+.om-clock-hand { transform-box: fill-box; transform-origin: 50% 100%; animation: om-clock-hand 60s linear infinite; }
+.om-idle-bob { animation: om-idle-bob 2.7s ease-in-out infinite; transform-origin: 50% 100%; }
+.om-impatience { animation: om-impatience 0.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.om-walk-in { animation: om-walk-in 0.62s cubic-bezier(0.3, 0.7, 0.4, 1) both; transform-origin: 50% 100%; }
+.om-exit-happy { animation: om-exit-happy 0.78s cubic-bezier(0.3, 0.6, 0.5, 1) both; transform-origin: 50% 100%; }
+.om-exit-angry { animation: om-exit-angry 0.88s cubic-bezier(0.4, 0.2, 0.6, 1) both; transform-origin: 50% 100%; }
+.om-clerk-idle { animation: om-clerk-idle 3.1s ease-in-out infinite; transform-origin: 50% 100%; }
+.om-clerk-serve { animation: om-clerk-serve 0.72s cubic-bezier(0.34, 1.3, 0.64, 1) both; transform-origin: 50% 100%; }
+.om-wing { transform-box: fill-box; transform-origin: 82% 14%; }
+.om-wing-wave { animation: om-wing-wave 0.72s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.om-spark { animation: om-spark 0.8s cubic-bezier(0.16, 0.8, 0.4, 1) both; }
+.om-fever-rays { animation: om-fever-rays 16s linear infinite; }
+.om-tray-nudge { animation: om-tray-nudge 0.48s cubic-bezier(0.34, 1.4, 0.64, 1); }
+
+/* Short viewports (small phones, split screen): shrink the figures and
+   icons so every control — shelf, tray, serve — stays on screen and
+   tappable instead of being clipped by the card's overflow. */
+@media (max-height: 760px) {
+  .om-customer-figure svg { width: 60px; height: auto; }
+  .om-clerk-figure svg { width: 42px; height: auto; }
+  .om-order-bubble { min-height: 2.2rem; }
+  .om-order-bubble svg { width: 23px; height: 23px; }
+  .om-shelf-item svg { width: 29px; height: 29px; }
+  .om-tray-item svg { width: 24px; height: 24px; }
+}
+@media (max-height: 620px) {
+  .om-customer-figure svg { width: 48px; height: auto; }
+  .om-order-bubble svg { width: 20px; height: 20px; }
+  .om-shelf-item svg { width: 25px; height: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-pop, .om-enter, .om-happy, .om-angry, .om-float-up, .om-shake,
+  .om-stamp, .om-fever, .om-blink, .om-rise, .om-confetti-piece,
+  .om-sales-pop, .om-marker-bob, .om-serve-ready,
+  .om-window-flow, .om-lamp-sway, .om-lamp-glow, .om-noren-sway,
+  .om-leaf-sway, .om-plant-sway, .om-clock-hand, .om-idle-bob,
+  .om-impatience, .om-walk-in, .om-exit-happy, .om-exit-angry,
+  .om-clerk-idle, .om-clerk-serve, .om-wing-wave, .om-spark,
+  .om-fever-rays, .om-tray-nudge {
+    animation: none;
+  }
+  button:active { transform: none; }
+}

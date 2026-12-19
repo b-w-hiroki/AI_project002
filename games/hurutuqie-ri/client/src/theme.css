@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #1e5c3a;
+  --surface: #ffffff;
+  --text: #20301f;
+  --dim: #4c6650;
+  --border: #20301f;
+  --accent: #e63946;
+  --on-accent: #ffffff;
+  --radius: 18px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+  --green: #1e5c3a;
+  --ink: #20301f;
+  --yellow: #ffc93c;
+  --red: #e63946;
+  --blue: #3a86ff;
+}
+
+html, body {
+  background: var(--green);
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI",
+    "Hiragino Sans", sans-serif;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@layer base {
+  button, [role="button"] {
+    min-height: 2.75rem;
+  }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop-in { animation: pop-in 0.35s ease-out both; }
+
+@keyframes bird-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+.bird-bob { animation: bird-bob 1.6s ease-in-out infinite; transform-origin: 50% 80%; }
+
+@keyframes bird-cheer {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-14px) rotate(-6deg); }
+  60% { transform: translateY(-4px) rotate(6deg); }
+}
+.bird-cheer { animation: bird-cheer 0.55s ease-in-out infinite; transform-origin: 50% 80%; }
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .bird-bob, .bird-cheer, .wiggle { animation: none; }
+}

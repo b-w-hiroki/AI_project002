@@ -1,0 +1,145 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 16px;
+  --text-sm--line-height: 22px;
+  --text-base: 20px;
+  --text-base--line-height: 28px;
+  --text-lg: 28px;
+  --text-lg--line-height: 34px;
+  --text-xl: 44px;
+  --text-xl--line-height: 48px;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #10131f;
+  --surface: #232a42;
+  --text: #f2e8c9;
+  --dim: #f2e8c9;
+  --border: #10131f;
+  --accent: #e8a33d;
+  --on-accent: #10131f;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+html, body {
+  background: #10131f;
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c",
+    "Yu Gothic UI", "Hiragino Sans", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+}
+
+/* ---- game motion (flat, no gradients anywhere) ---- */
+@keyframes tremble {
+  0%, 100% { transform: translate(0, 0) rotate(-1deg); }
+  25% { transform: translate(1.5px, -1px) rotate(1deg); }
+  50% { transform: translate(-1.5px, 0) rotate(-1.5deg); }
+  75% { transform: translate(1px, 1px) rotate(0.5deg); }
+}
+@keyframes rattle {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-3px) rotate(-1.2deg); }
+  40% { transform: translateX(3px) rotate(1.2deg); }
+  60% { transform: translateX(-2px) rotate(-0.8deg); }
+  80% { transform: translateX(2px) rotate(0.8deg); }
+}
+@keyframes peek {
+  0% { transform: translateY(26px); opacity: 0; }
+  18% { transform: translateY(0); opacity: 1; }
+  82% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0.9; }
+}
+@keyframes ringburst {
+  0% { transform: scale(0.35); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes floatup {
+  0% { transform: translateY(6px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-34px); opacity: 0; }
+}
+@keyframes blinkeyes {
+  0%, 88%, 100% { transform: scaleY(1); }
+  92%, 96% { transform: scaleY(0.12); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes popin {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes lunge {
+  0% { transform: translateX(60px) scale(0.8); opacity: 0; }
+  30% { opacity: 1; }
+  55% { transform: translateX(0) scale(1); opacity: 1; }
+  100% { transform: translateX(-14px) scale(1.02); opacity: 0; }
+}
+@keyframes sweatdrop {
+  0% { transform: translateY(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(16px); opacity: 0; }
+}
+@keyframes cuebar {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+@keyframes dawnrise {
+  0% { transform: translateY(46px); }
+  100% { transform: translateY(0); }
+}
+
+.anim-tremble { animation: tremble 0.32s ease-in-out infinite; transform-origin: 50% 90%; }
+.anim-rattle { animation: rattle 0.45s ease-in-out infinite; transform-origin: 50% 90%; }
+.anim-peek { animation: peek 0.9s ease-out both; }
+.anim-ring { animation: ringburst 0.55s ease-out both; transform-origin: center; transform-box: fill-box; }
+.anim-floatup { animation: floatup 0.8s ease-out both; }
+.anim-blink { animation: blinkeyes 3.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-sway { animation: sway 2.6s ease-in-out infinite; transform-origin: 50% 0%; }
+.anim-pop { animation: popin 0.45s ease-out both; }
+.anim-lunge { animation: lunge 0.7s ease-out both; }
+.anim-sweat { animation: sweatdrop 0.9s ease-in infinite; }
+.anim-dawn { animation: dawnrise 1.4s ease-out both; }
+.anim-cuebar { animation: cuebar linear both; }
+
+/* Stage fits the space actually left between header and bottom panel
+   (container-query height), so controls never clip on short screens. */
+.stage-fit {
+  width: min(100%, calc((100dvh - 440px) * 0.8478));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@supports (width: 1cqh) {
+  .stage-fit {
+    width: min(100%, calc(100cqh * 390 / 460));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-tremble, .anim-rattle, .anim-sway, .anim-blink, .anim-sweat {
+    animation: none;
+  }
+  .anim-peek, .anim-ring, .anim-floatup, .anim-pop, .anim-lunge, .anim-dawn {
+    animation-duration: 0.01s;
+  }
+}

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* 型紙: 紙#fffaf0(支配60-70%) 墨#22303c・鳥青#529fca/#2a6ea3(副20-30%) 黄#f6b73c(小強調・報酬のみ10%以下) 赤#c23a36(不正解時のみ) 弱い墨#4a5a66(副次文字) / 角丸12px / 文字12/14/17/22/32 / グラデーションなし。光は暖色・影は寒色、文字コントラスト4.5:1以上 */
+:root {
+  color-scheme: light;
+  --blue: #529fca;
+  --blue-dark: #2a6ea3;
+  --ink: #22303c;
+  --ink-soft: #4a5a66; /* 副次文字: 紙色比6.85:1 */
+  --paper: #fffaf0;
+  --yellow: #f6b73c;
+  --green: #2a6ea3; /* 正解=濃い鳥青 紙色比5.23:1 */
+  --coral: #c23a36; /* 不正解時のみ 紙色比5.11:1 */
+  --bg: var(--ink);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--ink-soft);
+  --border: var(--ink);
+  --accent: var(--blue);
+  --on-accent: var(--paper);
+  --radius: 12px;
+}
+
+html, body {
+  background: var(--paper);
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI",
+    "Hiragino Sans", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+button:active { transform: translateY(3px); }
+button:focus-visible { outline: 3px solid var(--blue-dark); outline-offset: 2px; }
+
+/* あおまる: ゆらゆら */
+@keyframes bird-bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }
+.bird-idle { animation: bird-bob 1.2s ease-in-out infinite; transform-origin: 50% 85%; }
+
+@keyframes chalk-in { 0% { transform: scale(1.35); opacity: 0; } 55% { transform: scale(0.96); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.chalk-in { animation: chalk-in 0.24s ease-out; }
+
+@keyframes board-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } }
+.board-shake { animation: board-shake 0.4s ease-in-out; }
+
+@keyframes maru-pop { 0% { transform: scale(2.1) rotate(-14deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-6deg); opacity: 1; } 100% { transform: scale(1) rotate(-6deg); opacity: 1; } }
+.maru-pop { animation: maru-pop 0.32s ease-out both; }
+
+@keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.pop-in { animation: pop-in 0.28s ease-out; }
+
+@keyframes float-up { 0% { transform: translateY(6px) scale(0.8); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-52px) scale(1.15); opacity: 0; } }
+.float-up { animation: float-up 0.75s ease-out forwards; }
+
+@keyframes stamp-in { 0% { transform: scale(2.4) rotate(-24deg); opacity: 0; } 60% { transform: scale(0.94) rotate(-10deg); opacity: 1; } 100% { transform: scale(1) rotate(-10deg); opacity: 1; } }
+.stamp-in { animation: stamp-in 0.42s ease-out 0.25s both; }
+
+@keyframes fever-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.fever-pulse { animation: fever-pulse 0.4s ease-in-out infinite; }
+
+@keyframes count-zoom { 0% { transform: scale(1.9); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.92); opacity: 1; } }
+.count-zoom { animation: count-zoom 0.5s ease-out both; }
+
+/* ---- リッチ化: 奥行き・質感・動き（既存6色のみ、単色面＋墨の太線） ---- */
+/* 提灯: ゆっくり揺れる。フィーバー時は明るく大きく揺れる */
+@keyframes lantern-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+.lantern { transform-box: fill-box; transform-origin: 50% 0%; animation: lantern-sway 5s ease-in-out infinite; }
+.lantern-fever { animation-duration: 0.9s; }
+@keyframes halo-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.85; } }
+.lantern-halo { animation: halo-pulse 5s ease-in-out infinite; }
+.lantern-halo-fever { animation-duration: 0.9s; }
+/* のれん: そよ風 */
+@keyframes noren-sway { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(0.8deg); } }
+.noren { transform-box: fill-box; transform-origin: 50% 0%; animation: noren-sway 6s ease-in-out infinite; }
+/* 吊り看板: わずかに揺れる */
+@keyframes board-sway { 0%, 100% { transform: rotate(-0.25deg); } 50% { transform: rotate(0.25deg); } }
+.board-hang { transform-origin: 50% -28px; animation: board-sway 5s ease-in-out infinite; }
+/* あおまる: 羽ばたき / 正解で跳ねて翼を広げる / 不正解でうなだれる */
+.aomaru-wing { transform-box: fill-box; transform-origin: 88% 18%; animation: wing-flap 1.2s ease-in-out infinite; }
+@keyframes wing-flap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-13deg); } }
+.aomaru-happy .aomaru-wing { animation: none; transform: rotate(-38deg); }
+.aomaru-sad .aomaru-wing { animation: none; transform: rotate(10deg); }
+@keyframes bird-jump { 0% { transform: translateY(0) rotate(0deg); } 35% { transform: translateY(-20px) rotate(-5deg); } 65% { transform: translateY(-6px) rotate(3deg); } 100% { transform: translateY(0) rotate(0deg); } }
+.bird-jump { animation: bird-jump 0.62s ease-out; transform-origin: 50% 85%; }
+@keyframes bird-droop { 0% { transform: translateY(0) rotate(0deg); } 100% { transform: translateY(7px) rotate(9deg); } }
+.bird-droop { animation: bird-droop 0.45s ease-out both; transform-origin: 50% 85%; }
+@keyframes foot-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.28; } 50% { transform: scaleX(0.82); opacity: 0.18; } }
+.bird-shadow { animation: foot-shadow 1.2s ease-in-out infinite; }
+/* 紙片が舞う */
+@keyframes confetti-fly {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+.confetti-piece { animation: confetti-fly 0.85s ease-out both; }
+/* 筆描きの○×: 一筆で描かれる */
+@keyframes brush-draw { from { stroke-dashoffset: 220; } to { stroke-dashoffset: 0; } }
+.brush-maru { stroke-dasharray: 220; animation: brush-draw 0.42s ease-out both; }
+@keyframes brush-draw-x { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
+.brush-cross { stroke-dasharray: 80; animation: brush-draw-x 0.3s ease-out both; }
+/* 木札・紙札: 落影があり、押すと沈む */
+.tag-press { transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+.tag-press:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--ink) !important; }
+.tag-press:disabled { cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

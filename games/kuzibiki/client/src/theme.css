@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 22px;
+  --text-lg--line-height: 28px;
+  --text-xl: 30px;
+  --text-xl--line-height: 36px;
+  --text-2xl: 44px;
+  --text-2xl--line-height: 48px;
+}
+
+:root {
+  color-scheme: light;
+  /* 紙色＋墨＋鳥青。黄は差し色、赤はフックと警告だけ */
+  --paper: #fffaf0;
+  --ink: #2b2118;
+  --blue: #3f9fd8;
+  --blue2: #2f7fb8;
+  --yellow: #f6b73c;
+  --red: #d93a2b;
+  --muted: #8a7a68;
+  --stick: #e8cf9f;
+  --stick-tip: #f4e3bb;
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--muted);
+  --border: var(--ink);
+  --accent: var(--blue2);
+  --on-accent: #ffffff;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI",
+    "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: #e9e0cf;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+@layer base {
+  button {
+    min-height: 2.25rem;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+  }
+}
+
+@keyframes float-up {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -56px); opacity: 0; }
+}
+@keyframes rise-in {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes star-pop {
+  0% { transform: scale(0.4); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+.anim-float-up { animation: float-up 0.9s ease-out both; }
+.anim-rise { animation: rise-in 0.35s ease-out both; }
+.anim-star-pop { animation: star-pop 0.4s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float-up, .anim-rise, .anim-star-pop { animation: none; }
+  .kuji-stick-btn, .kuji-stick-body, .kuji-bird { transition: none !important; }
+}

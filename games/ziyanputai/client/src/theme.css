@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 18px;
+  --text-base--line-height: 26px;
+  --text-lg: 24px;
+  --text-lg--line-height: 32px;
+  --text-xl: 36px;
+  --text-xl--line-height: 42px;
+  --text-2xl: 56px;
+  --text-2xl--line-height: 60px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #a8dff0;
+  --surface: #ffffff;
+  --text: #1f2a33;
+  --dim: #1f2a33;
+  --border: #1f2a33;
+  --accent: #2e9be6;
+  --on-accent: #ffffff;
+  --radius: 16px;
+  --sky: #a8dff0;
+  --bird: #2e9be6;
+  --ink: #1f2a33;
+  --paper: #ffffff;
+  --sun: #ffc93c;
+  --hill: #3fa45b;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+html, body {
+  background: var(--sky);
+  color: var(--ink);
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Hiragino Sans", sans-serif;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+@layer base {
+  button, [role="button"] {
+    min-height: 2.25rem;
+    font-family: inherit;
+    cursor: pointer;
+  }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.pop-in { animation: pop-in 0.32s ease-out both; transform-origin: center; }
+.float-y { animation: float-y 1.6s ease-in-out infinite; }
+.wiggle { animation: wiggle 0.5s ease-in-out infinite; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .float-y, .wiggle { animation: none; }
+}

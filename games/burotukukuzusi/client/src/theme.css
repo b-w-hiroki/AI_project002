@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+/* 型紙: 色は6色だけ。空色地 / 濃紺 / 鳥ブルー / きいろ / あか / みどり。
+   白は盤面と吹き出しの抜き。角丸は 14px 一種類。 */
+:root {
+  color-scheme: light;
+  --bg: #e8f4ff;
+  --surface: #ffffff;
+  --text: #14324f;
+  --dim: #14324f;
+  --border: #14324f;
+  --accent: #2e9bff;
+  --on-accent: #ffffff;
+  --ink: #14324f;
+  --blue: #2e9bff;
+  --yellow: #ffc93c;
+  --red: #ff6b5e;
+  --green: #2fbf71;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c",
+    "Yu Gothic UI", "YuGothic", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+@keyframes bird-hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes bird-party {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-12px) rotate(5deg); }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes bubble-pop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.bird-hop { animation: bird-hop 0.9s ease-in-out infinite; }
+.bird-party { animation: bird-party 0.45s ease-in-out infinite; }
+.pop-in { animation: pop-in 0.35s ease-out both; }
+.bubble-pop { animation: bubble-pop 0.25s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bird-hop, .bird-party, .pop-in, .bubble-pop { animation: none; }
+}

@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  /* 文字は12/14/17/22/32の5段階だけ */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 17px;
+  --text-base--line-height: 24px;
+  --text-lg: 22px;
+  --text-lg--line-height: 28px;
+  --text-xl: 32px;
+  --text-xl--line-height: 36px;
+  --text-2xl: 32px;
+  --text-2xl--line-height: 36px;
+}
+
+:root {
+  color-scheme: light;
+  /* 紙色＋墨＋鳥青。黄は差し色10%以下、赤は警告と賭けの印だけ */
+  --paper: #fffaf0;
+  --ink: #2b2118;
+  --blue: #3f9fd8;
+  --blue2: #2f7fb8;
+  --yellow: #f6b73c;
+  --red: #d93a2b;
+  --muted: #8a7a68;
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--muted);
+  --border: var(--ink);
+  --accent: var(--blue2);
+  --on-accent: #ffffff;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro",
+    "M PLUS Rounded 1c", "Yu Gothic", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+@keyframes cheer {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes popout {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes floatup {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -46px); opacity: 0; }
+}
+@keyframes stampin {
+  0% { transform: scale(2.4) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes goldpulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+  50% { transform: translate(-50%, -50%) scale(1.14); opacity: 0.55; }
+}
+@keyframes windline {
+  0% { transform: translateX(-140px); opacity: 0; }
+  18% { opacity: 0.85; }
+  100% { transform: translateX(480px); opacity: 0; }
+}
+
+.anim-bob { animation: bob 2.6s ease-in-out infinite; }
+.anim-cheer { animation: cheer 0.55s ease-in-out infinite; }
+.anim-popout { animation: popout 0.32s ease-out forwards; }
+.anim-floatup { animation: floatup 0.7s ease-out forwards; }
+.anim-stamp { animation: stampin 0.45s ease-out forwards; }
+.anim-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+.anim-goldpulse { animation: goldpulse 0.7s ease-in-out infinite; }
+.anim-wind { animation: windline 0.85s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-cheer, .anim-wiggle, .anim-goldpulse, .anim-wind { animation: none; }
+}

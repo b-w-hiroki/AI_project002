@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 16px;
+  --text-sm--line-height: 22px;
+  --text-base: 20px;
+  --text-base--line-height: 28px;
+  --text-lg: 28px;
+  --text-lg--line-height: 34px;
+  --text-xl: 44px;
+  --text-xl--line-height: 50px;
+}
+
+/* 全6色だけ。ゲーム画面はライト固定で色を守る。 */
+:root {
+  color-scheme: light;
+  --ao: #2e9be6;
+  --kon: #1d3557;
+  --shiro: #ffffff;
+  --kiiro: #ffc93c;
+  --aka: #ff6b5e;
+  --midori: #2ec4a6;
+  --bg: var(--ao);
+  --surface: var(--shiro);
+  --text: var(--kon);
+  --dim: var(--kon);
+  --border: var(--kon);
+  --accent: var(--kiiro);
+  --on-accent: var(--kon);
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans",
+    "Yu Gothic UI", sans-serif;
+  font-weight: 700;
+  background: var(--ao);
+  color: var(--kon);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+  /* 高速タップ・二度押しでズームや長押し吹き出しに横取りされない */
+  button {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
+/* 盤面は横幅だけでなく、残りの高さにも収まる大きさにする（低い画面で下のボタンが隠れない） */
+.board-size {
+  width: min(372px, 100%);
+  width: min(372px, 100cqw, 100cqh);
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes rise-fade {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(-44px); opacity: 0; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes hint-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 3px var(--aka); }
+  50% { box-shadow: inset 0 0 0 6px var(--aka); }
+}
+
+.anim-pop { animation: pop-in 0.35s ease-out; }
+.anim-shake { animation: shake-x 0.3s ease-in-out; }
+.anim-float { animation: float-y 2.4s ease-in-out infinite; }
+.anim-wiggle { animation: wiggle 0.5s ease-in-out infinite; }
+.anim-rise { animation: rise-fade 0.9s ease-out forwards; }
+.anim-hint { animation: hint-pulse 0.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop, .anim-shake, .anim-float, .anim-wiggle, .anim-rise, .anim-hint {
+    animation: none;
+  }
+}

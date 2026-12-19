@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* 型紙: 6色のみ / 角丸18pxのみ / 枠は3px / 文字5段階 / グラデーションなし */
+:root {
+  color-scheme: light;
+  --blue: #2b7fff;
+  --ink: #1e2a38;
+  --paper: #fffdf5;
+  --yellow: #ffc93c;
+  --green: #3fa46a;
+  --coral: #ff6b4a;
+  --bg: var(--ink);
+  --surface: var(--paper);
+  --text: var(--ink);
+  --dim: var(--ink);
+  --border: var(--ink);
+  --accent: var(--blue);
+  --on-accent: var(--paper);
+  --radius: 18px;
+}
+
+html, body {
+  background: var(--ink);
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI",
+    "Hiragino Sans", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button { font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button:active { transform: translateY(3px); }
+button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 2px; }
+
+/* 地面の縞: 鳥が走ると流れる */
+@keyframes ground-slide { from { transform: translateX(0); } to { transform: translateX(-56px); } }
+.ground-running { animation: ground-slide 0.45s linear infinite; }
+.ground-fast { animation: ground-slide 0.16s linear infinite; }
+
+@keyframes cloud-slide { from { transform: translateX(30px); } to { transform: translateX(-380px); } }
+.cloud { animation: cloud-slide 14s linear infinite; }
+.cloud-slow { animation-duration: 24s; animation-delay: -9s; }
+
+@keyframes bird-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-9px) rotate(2deg); } }
+.bird-bob { animation: bird-bob 0.34s ease-in-out infinite; transform-origin: 50% 80%; }
+.bird-idle { animation: bird-bob 1.1s ease-in-out infinite; transform-origin: 50% 80%; }
+
+@keyframes leg-a { 0%, 100% { transform: rotate(38deg); } 50% { transform: rotate(-38deg); } }
+@keyframes leg-b { 0%, 100% { transform: rotate(-38deg); } 50% { transform: rotate(38deg); } }
+.leg-a { animation: leg-a 0.34s ease-in-out infinite; transform-origin: 50% 0%; transform-box: fill-box; }
+.leg-b { animation: leg-b 0.34s ease-in-out infinite; transform-origin: 50% 0%; transform-box: fill-box; }
+
+@keyframes scarf-flap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+.scarf { animation: scarf-flap 0.3s ease-in-out infinite; transform-origin: 100% 20%; transform-box: fill-box; }
+
+@keyframes dash-burst { 0% { transform: translateX(0); } 35% { transform: translateX(46px); } 100% { transform: translateX(0); } }
+.dash-burst { animation: dash-burst 0.38s ease-out; }
+
+@keyframes stumble { 0%, 100% { transform: translateX(0) rotate(0deg); } 25% { transform: translateX(-8px) rotate(-9deg); } 60% { transform: translateX(6px) rotate(6deg); } }
+.stumble { animation: stumble 0.45s ease-in-out; }
+
+@keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.pop-in { animation: pop-in 0.28s ease-out; }
+
+@keyframes float-up { 0% { transform: translateY(6px) scale(0.8); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-52px) scale(1.15); opacity: 0; } }
+.float-up { animation: float-up 0.75s ease-out forwards; }
+
+@keyframes stamp-in { 0% { transform: scale(2.4) rotate(-24deg); opacity: 0; } 60% { transform: scale(0.94) rotate(-10deg); opacity: 1; } 100% { transform: scale(1) rotate(-10deg); opacity: 1; } }
+.stamp-in { animation: stamp-in 0.42s ease-out 0.25s both; }
+
+@keyframes star-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.star-spin { animation: star-spin 2.4s linear infinite; transform-origin: center; transform-box: fill-box; }
+
+@keyframes fever-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.fever-pulse { animation: fever-pulse 0.4s ease-in-out infinite; }
+
+@keyframes count-zoom { 0% { transform: scale(1.9); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.92); opacity: 1; } }
+.count-zoom { animation: count-zoom 0.5s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  /* 型紙: 紙色＋墨＋鳥青。赤は賭けの瞬間だけ。枠2〜3px、角丸12px。 */
+  --bg: #f3e5c8;
+  --paper: #f3e5c8;
+  --card: #fffaf0;
+  --surface: #fffaf0;
+  --text: #2b2118;
+  --ink: #2b2118;
+  --dim: #6b5540;
+  --sub: #6b5540;
+  --border: #2b2118;
+  --accent: #2f7fb8;
+  --bird: #3f9fd8;
+  --on-accent: #fffaf0;
+  --yellow: #f2b705;
+  --red: #d93a2b;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.rise-in { animation: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+
+@keyframes banner-in {
+  0% { opacity: 0; transform: scale(0.75); }
+  20% { opacity: 1; transform: scale(1.06); }
+  32% { transform: scale(1); }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.banner-in { animation: banner-in 0.95s ease both; }
+
+/* 針が止まった瞬間の手応え: 一度だけ横に膨らんで収まる */
+@keyframes needle-stop {
+  0% { transform: translateX(-50%) scaleX(2.4); }
+  55% { transform: translateX(-50%) scaleX(0.8); }
+  100% { transform: translateX(-50%) scaleX(1); }
+}
+.needle-stop { animation: needle-stop 0.22s ease-out both; }
+
+@keyframes pop-num {
+  40% { transform: scale(1.16); }
+}
+.pop-num { display: inline-block; animation: pop-num 0.22s ease; }
+
+@keyframes fever-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+.fever-pulse { animation: fever-pulse 0.45s ease-in-out infinite alternate; }
+
+@keyframes shake-x {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-5px, 1px); }
+  55% { transform: translate(4px, -1px); }
+  80% { transform: translate(-2px, 0); }
+}
+.shake-x { animation: shake-x 0.3s ease; }
+
+@keyframes stamp-in {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(2.2); }
+  60% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+}
+.stamp-in { animation: stamp-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes ring-out {
+  from { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+.ring-out { animation: ring-out 0.55s ease-out both; }
+
+@keyframes particle-fly {
+  0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 50px)) rotate(240deg);
+    opacity: 0;
+  }
+}
+.particle-fly { animation: particle-fly 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+@keyframes bird-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-4px); }
+}
+.bird-idle { animation: bird-bob 1.6s ease-in-out infinite alternate; }
+
+@keyframes bird-lean {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(2deg); }
+}
+.bird-watch { animation: bird-lean 0.5s ease-in-out infinite alternate; }
+
+@keyframes bird-jump {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-14px) rotate(-3deg); }
+}
+.bird-joy { animation: bird-jump 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) 3; }
+.bird-fever { animation: bird-jump 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.3) 5; }
+.bird-sad { transform: rotate(-7deg) translateY(4px); }
+
+@keyframes wing-flap {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-38deg); }
+}
+.bird-wing {
+  transform-box: fill-box;
+  transform-origin: 34% 62%;
+}
+.bird-joy .bird-wing { animation: wing-flap 0.22s ease-in-out 6 alternate; }
+.bird-fever .bird-wing { animation: wing-flap 0.18s ease-in-out 10 alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+}

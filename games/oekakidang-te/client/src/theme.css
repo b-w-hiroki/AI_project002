@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+  --text-4xl: 36px; --text-4xl--line-height: 40px;
+  --text-5xl: 48px; --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #fff8e7;
+  --surface: #fff8e7;
+  --text: #1e2a3a;
+  --dim: #1e2a3a;
+  --border: #1e2a3a;
+  --accent: #2b7fff;
+  --on-accent: #fff8e7;
+  --radius: 18px;
+  --paper: #fff8e7;
+  --ink: #1e2a3a;
+  --blue: #2b7fff;
+  --yellow: #ffc93c;
+  --red: #ff5a4e;
+  --green: #2fbf71;
+}
+
+body {
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Yu Gothic UI", "Hiragino Sans", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+@layer base {
+  button { min-height: 2.75rem; font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  button:active { transform: translateY(3px); }
+}
+
+@keyframes bob { 0%,100% { transform: translateY(0) rotate(-2deg);} 50% { transform: translateY(-7px) rotate(2deg);} }
+@keyframes scribble { 0%,100% { transform: rotate(-6deg);} 50% { transform: rotate(9deg);} }
+@keyframes pop-in { 0% { transform: scale(.6); opacity: 0;} 60% { transform: scale(1.12);} 100% { transform: scale(1); opacity: 1;} }
+@keyframes rise-fade { 0% { transform: translateY(8px) scale(.8); opacity: 0;} 25% { opacity: 1;} 100% { transform: translateY(-64px) scale(1.15); opacity: 0;} }
+@keyframes shake-x { 0%,100% { transform: translateX(0);} 25% { transform: translateX(-7px);} 75% { transform: translateX(7px);} }
+@keyframes burst-dot { 0% { transform: translate(0,0) scale(1); opacity: 1;} 100% { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0;} }
+@keyframes fever-pulse { 0%,100% { transform: scale(1) rotate(-2deg);} 50% { transform: scale(1.1) rotate(2deg);} }
+@keyframes draw-line { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes wiggle-star { 0%,100% { transform: rotate(-10deg) scale(1);} 50% { transform: rotate(12deg) scale(1.2);} }
+@keyframes banner-pop { 0% { transform: translate(-50%,-50%) scale(.5) rotate(-4deg); opacity: 0;} 18% { transform: translate(-50%,-50%) scale(1.08) rotate(1deg); opacity: 1;} 30% { transform: translate(-50%,-50%) scale(1) rotate(-1deg); opacity: 1;} 78% { opacity: 1;} 100% { transform: translate(-50%,-62%) scale(1) rotate(-1deg); opacity: 0;} }
+@keyframes wobble { 0%,100% { transform: rotate(-1.1deg);} 50% { transform: rotate(1.1deg);} }
+
+.anim-bob { animation: bob 1.6s ease-in-out infinite; transform-origin: 50% 85%; }
+.anim-scribble { animation: scribble .38s ease-in-out infinite; transform-origin: 20% 20%; }
+.anim-pop { animation: pop-in .32s ease-out both; }
+.anim-shake { animation: shake-x .3s ease-in-out 2; }
+.anim-fever { animation: fever-pulse .5s ease-in-out infinite; }
+.anim-star { animation: wiggle-star 1s ease-in-out infinite; transform-origin: center; }
+.score-popup { animation: rise-fade .9s ease-out both; }
+.burst-dot { animation: burst-dot .65s ease-out both; }
+.stroke-draw { stroke-dasharray: 100; animation: draw-line .55s ease-out both; }
+.anim-banner { animation: banner-pop 1.35s ease-out both; }
+.anim-wobble { animation: wobble .9s ease-in-out infinite; }
+
+/* 低い画面（高さ約600px）でも開始・回答・結果ボタンが画面内に収まるよう縮める */
+@media (max-height: 700px) {
+  .lowh-title { font-size: 32px; }
+  .lowh-subtitle { margin-top: 4px; font-size: 14px; }
+  .lowh-steps { margin-top: 8px; font-size: 13px; }
+  .lowh-steps > div { gap: 8px; }
+  .lowh-steps > div > span:first-child { height: 26px; width: 26px; font-size: 13px; }
+  .lowh-steps > div + div { margin-top: 4px; }
+  .lowh-big-btn { margin-top: 10px; padding-top: 10px; padding-bottom: 10px; font-size: 20px; }
+  .lowh-small-btn { min-height: 36px; }
+  .lowh-num { font-size: 30px; }
+  .lowh-result-bird { width: 96px; }
+  .lowh-score { font-size: 46px; }
+  .lowh-stats > div { padding-top: 8px; padding-bottom: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob, .anim-scribble, .anim-fever, .anim-star, .anim-wobble { animation: none; }
+  .anim-banner { animation-duration: .01s; opacity: 0; }
+  .stroke-draw { animation-duration: .01s; }
+}

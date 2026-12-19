@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #F7F0DF;
+  --surface: #F7F0DF;
+  --text: #26303A;
+  --dim: #5A6B78;
+  --border: #26303A;
+  --accent: #2E6FA8;
+  --on-accent: #F7F0DF;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@layer base {
+  html, body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+      "Yu Gothic UI", "Meiryo", sans-serif;
+    font-variant-numeric: tabular-nums;
+    overscroll-behavior: none;
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+    font-family: inherit;
+  }
+}
+
+@keyframes stamp-in {
+  0% { transform: scale(2.4) rotate(-24deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-10deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.8) translateY(14px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes record-bounce {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+@keyframes fever-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.anim-stamp { animation: stamp-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.anim-pop { animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.anim-record { animation: record-bounce 0.7s ease-in-out infinite; }
+.anim-fever { animation: fever-pulse 0.55s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-stamp, .anim-pop, .anim-record, .anim-fever { animation: none; }
+}
