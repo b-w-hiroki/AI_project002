@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="左右に振るスクラッチ操作の図">
+<rect width="640" height="360" fill="#f4f1ea"/>
+<text x="32" y="48" font-family="sans-serif" font-size="24" font-weight="bold" fill="#222">振るだけスクラッチDJ</text>
+<text x="32" y="78" font-family="sans-serif" font-size="15" fill="#555">操作は左右スワイプだけ。合図に合わせて振る。</text>
+<circle cx="200" cy="205" r="95" fill="#222"/>
+<circle cx="200" cy="205" r="62" fill="none" stroke="#f4f1ea" stroke-width="3"/>
+<circle cx="200" cy="205" r="24" fill="#d95d39"/>
+<path d="M70 205 H120 M280 205 H330" stroke="#d95d39" stroke-width="8" stroke-linecap="round"/>
+<path d="M80 190 L62 205 L80 220 M320 190 L338 205 L320 220" fill="none" stroke="#d95d39" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<g font-family="sans-serif">
+<rect x="390" y="120" width="200" height="52" fill="#fff" stroke="#ddd"/>
+<text x="410" y="152" font-size="17" fill="#222">合図：左 → 右 → 左</text>
+<rect x="390" y="190" width="200" height="52" fill="#fff" stroke="#ddd"/>
+<text x="410" y="222" font-size="17" fill="#222">成功：客が跳ねる</text>
+<rect x="390" y="260" width="200" height="52" fill="#fff" stroke="#ddd"/>
+<text x="410" y="292" font-size="17" fill="#222">失敗：針が飛ぶ音</text>
+</g>
+</svg>
