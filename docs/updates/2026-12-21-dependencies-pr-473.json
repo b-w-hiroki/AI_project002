@@ -1,0 +1,23 @@
+{
+  "summary": "PR #473 potion-workshop の依存更新に伴う文書影響確認",
+  "areas": {
+    "potion-workshop": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "依存バージョン更新のみで、ゲームの操作・ルール・保存形式を変更するソース差分がない。挙動の最終判定は回帰検査による。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "既存の構成と公開インターフェースを維持し、依存パッケージの固定版のみ更新。新規機能や設計変更なし。"
+      }
+    }
+  },
+  "validation": [
+    "固定HEAD ec7d14585170185ec05be7dd3ca61d9f59e47894、対象package.jsonとpackage-lock.jsonのみ確認。公式npmのresolvedとintegrityを確認。",
+    "初期main d47065eccf0fdfc04b6ddc04d4018131b55834fcへ関連するPhaser4.3.0とfrontend-toolchain更新を統合した隔離Windows候補で npm ci --ignore-scripts、lint、typecheck、unit 87/87、build 合格。個別PR単独の検査とは区別。"
+  ],
+  "limitations": [
+    "正式GitHub Actions、WebKit、物理端末、外部Portal、全E2Eは未確認。初回合成候補の静的検査だけではリリース承認としない。",
+    "依存更新の採否と相互作用は正式CI・回帰検査で最終確認する。"
+  ]
+}
