@@ -11,6 +11,7 @@ type PointerEvent as ReactPointerEvent,
 import { useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import { OneScreen, SafeAreaTopScrim} from "@hatch/space-sdk/client";
 import { api} from "./api";
+import { AOMARU } from "./aomaru";
 
 // ---------------------------------------------------------------------------
 // ぴったりストップ — フック「誤差の足跡が、次の賭けを決める」
@@ -161,7 +162,7 @@ burstKey: 0,
 };
 }
 
-// 青い鳥（見守る役）。判定で表情と動きが変わる。
+// あおまる基準v2 PNG（見守る役）。idle/watch→side（横向き）/ joy・fever→smile / sad→worried。
 function Bird({
 mood,
 motionOn,
@@ -171,35 +172,10 @@ mood: Mood;
 motionOn: boolean;
 className?: string;
 }) {
-const ink = "#2b2118";
-const happy = mood === "joy" || mood === "fever";
+const src = mood === "joy" || mood === "fever" ? AOMARU.smile : mood === "sad" ? AOMARU.worried : AOMARU.side;
 return (
 <div className={`${motionOn? `bird-${mood}`: ""} ${className?? ""}`} aria-hidden="true">
-<svg viewBox="0 0 120 112" className="h-auto w-full overflow-visible">
-<polygon points="28,70 6,82 14,96 32,88" fill="#2f7fb8" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-<path d="M58 34 Q54 14 42 10 Q50 22 50 36 Z" fill="#2f7fb8" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-<ellipse cx="60" cy="64" rx="38" ry="34" fill="#3f9fd8" stroke={ink} strokeWidth="3" />
-<ellipse cx="66" cy="76" rx="22" ry="18" fill="#fffaf0" />
-<ellipse className="bird-wing" cx="31" cy="74" rx="11" ry="16" fill="#2f7fb8" stroke={ink} strokeWidth="3" transform="rotate(18 31 74)" />
-<ellipse cx="80" cy="64" rx="7" ry="4.5" fill="#f2a0a0" />
-{happy? (
-<path d="M64 52 Q72 42 80 52" fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round" />
-): mood === "sad"? (
-<path d="M65 45 L79 55 M79 45 L65 55" stroke={ink} strokeWidth="4" strokeLinecap="round" />
-): (
-<>
-<circle cx="72" cy="50" r="8.5" fill="#fffaf0" stroke={ink} strokeWidth="3" />
-<circle cx="74" cy="50" r="4.2" fill={ink} />
-<circle cx="75.5" cy="48.5" r="1.6" fill="#fffaf0" />
-</>
-)}
-{happy? (
-<polygon points="89,53 106,58 91,71 87,62" fill="#f6b73c" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-): (
-<polygon points="89,55 104,60 89,66" fill="#f6b73c" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-)}
-<path d="M48 98 L48 106 M72 98 L72 106" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-</svg>
+<img src={src} alt="" draggable={false} className="block h-auto w-full" style={{ maxWidth: "100%", objectFit: "contain" }} />
 </div>
 );
 }

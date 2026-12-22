@@ -11,6 +11,7 @@ import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import { AOMARU } from "./aomaru";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -499,57 +500,23 @@ function NavButton(props: {
 
 /* ---------------- 鳥キャラ ---------------- */
 
-/** 司会の鳥。表情は3つだけ：考える／うれしい／大喜び。 */
+/** 司会のあおまる基準v2 PNG。think→smug / happy→smile / cheer→surprised。衣装は蝶ネクタイ1点のみ。 */
 function BirdMascot(props: {
   mood: "think" | "happy" | "cheer";
   className?: string;
 }) {
   const { mood } = props;
+  const src = mood === "cheer" ? AOMARU.surprised : mood === "happy" ? AOMARU.smile : AOMARU.smug;
   return (
-    <svg
-      viewBox="0 0 220 210"
-      role="img"
-      aria-label={
-        mood === "cheer" ? "大喜びする鳥" : mood === "happy" ? "うれしそうな鳥" : "考えている鳥"
-      }
-      className={props.className}
-    >
-      {/* 尾羽 */}
-      <path d="M52 138 L8 168 L44 172 L14 196 L70 182 Z" fill="#1b9aaa" />
-      {/* 足 */}
-      <path d="M96 190 v14 M88 204 h18 M136 190 v14 M128 204 h18" stroke="#1c1c2e" strokeWidth="7" strokeLinecap="round" fill="none" />
-      {/* 体と頭 */}
-      <ellipse cx="112" cy="128" rx="64" ry="62" fill="#f5b301" />
-      <circle cx="132" cy="64" r="46" fill="#f5b301" />
-      {/* おなか */}
-      <ellipse cx="122" cy="146" rx="36" ry="38" fill="#fff8e7" />
-      {/* 冠羽 */}
-      <path d="M112 26 q-8 -22 -26 -26 M132 20 q0 -24 -14 -34 M152 26 q10 -20 28 -22" stroke="#e4572e" strokeWidth="10" strokeLinecap="round" fill="none" transform="translate(0 14)" />
-      {/* 翼 */}
-      <g className="bird-wing">
-        <ellipse cx="84" cy="142" rx="20" ry="36" transform="rotate(24 84 142)" fill="#1b9aaa" />
-      </g>
-      {/* ほっぺ */}
-      <circle cx="104" cy="82" r="10" fill="#e4572e" opacity="0.55" />
-      {/* 目 */}
-      {mood === "think" ? (
-        <g className="bird-eye">
-          <circle cx="140" cy="58" r="8" fill="#1c1c2e" />
-          <circle cx="143" cy="55" r="2.6" fill="#fff8e7" />
-        </g>
-      ) : (
-        <path d="M128 60 q12 -14 24 0" stroke="#1c1c2e" strokeWidth="7" strokeLinecap="round" fill="none" />
-      )}
-      {/* くちばし */}
-      {mood === "cheer" ? (
-        <path d="M168 66 L204 78 L170 84 L196 98 L166 96 Z" fill="#e4572e" />
-      ) : (
-        <path d="M166 64 L206 80 L166 94 Z" fill="#e4572e" />
-      )}
-      {/* 蝶ネクタイ（司会者） */}
-      <path d="M118 108 L92 94 v28 Z M118 108 L144 94 v28 Z" fill="#e4572e" />
-      <circle cx="118" cy="108" r="7" fill="#1c1c2e" />
-    </svg>
+    <span className={`relative block ${props.className ?? ""}`}>
+      <img src={src} draggable={false}
+        alt={mood === "cheer" ? "大喜びするあおまる" : mood === "happy" ? "うれしそうなあおまる" : "考えているあおまる"}
+        className="block h-auto w-full" style={{ maxWidth: "100%", objectFit: "contain" }} />
+      <svg viewBox="0 0 60 28" aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[59%] w-[30%] -translate-x-1/2">
+        <path d="M30 14 L4 2 v24 Z M30 14 L56 2 v24 Z" fill="#e4572e" stroke="#021f67" strokeWidth="2.5" strokeLinejoin="round" />
+        <circle cx="30" cy="14" r="5" fill="#1c1c2e" />
+      </svg>
+    </span>
   );
 }
 

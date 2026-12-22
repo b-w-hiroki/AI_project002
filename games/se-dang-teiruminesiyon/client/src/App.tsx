@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { AOMARU_NORMAL, AOMARU_SMILE, AOMARU_WORRIED } from "./aomaru";
 import {
 activeColorCount,
 BET_EXTRA_LENGTH,
@@ -113,67 +114,26 @@ function waveLabel(round: number): string {
 
 type Mood = "normal" | "happy" | "sad" | "tense" | "sing";
 
-/** 青い鳥あおまる。体・腹・羽・くちばしだけの簡素な形。表情は目と口で切り替える。 */
+/** 青い鳥あおまる（基準v2透過PNG）。mood読み替え: happy/sing→smile、sad/tense→worried。
+ *  旧SVGの翼回転・マフラーはPNGに無いため、全体のbob/jumpアニメーションで代替する。 */
+const AOMARU_SRC: Record<Mood, string> = {
+  normal: AOMARU_NORMAL,
+  happy: AOMARU_SMILE,
+  sing: AOMARU_SMILE,
+  sad: AOMARU_WORRIED,
+  tense: AOMARU_WORRIED,
+};
+
 function Aomaru({ mood, size = 56 }: { mood: Mood; size?: number }) {
   return (
-    <svg
-      width={size}
+    <img
+      src={AOMARU_SRC[mood]}
+      alt="あおまる"
+      width={Math.round(size * (480 / 520))}
       height={size}
-      viewBox="0 0 64 64"
-      role="img"
-      aria-label="あおまる"
-      className={`shrink-0 ${mood === "happy" ? "anim-aomaru-jump" : "anim-aomaru-bob"}`}
-    >
-      <ellipse cx="32" cy="60" rx="13" ry="3" fill="#081020" opacity="0.35" />
-      <path d="M26 57 L24 61 M38 57 L40 61" stroke="#f6b73c" strokeWidth="2.6" strokeLinecap="round" />
-      <ellipse cx="32" cy="38" rx="22" ry="20" fill="#4a9bcb" />
-      <ellipse cx="25" cy="29" rx="9" ry="6" fill="#fffaf0" opacity="0.22" transform="rotate(-24 25 29)" />
-      <ellipse cx="32" cy="45" rx="12" ry="10" fill="#fffaf0" />
-      <path d="M25 43 Q32 47 39 43 M26 48 Q32 52 38 48" stroke="#a9c6e3" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      <path d="M32 19 Q31 9 24 6 Q29 13 28 19 Z" fill="#35749e" />
-      <g className={mood === "sing" || mood === "happy" ? "anim-wing-l" : undefined} style={{ transformOrigin: "16px 34px" }}>
-        <ellipse cx="13" cy="41" rx="5" ry="9" fill="#35749e" transform="rotate(16 13 41)" />
-        <path d="M11 36 Q14 42 12 48" stroke="#16233f" strokeWidth="1.6" fill="none" opacity="0.35" />
-      </g>
-      <g className={mood === "sing" || mood === "happy" ? "anim-wing-r" : undefined} style={{ transformOrigin: "48px 34px" }}>
-        <ellipse cx="51" cy="41" rx="5" ry="9" fill="#35749e" transform="rotate(-16 51 41)" />
-        <path d="M53 36 Q50 42 52 48" stroke="#16233f" strokeWidth="1.6" fill="none" opacity="0.35" />
-      </g>
-      <circle cx="16" cy="38" r="3.4" fill="#e3a9a9" opacity="0.75" />
-      <circle cx="48" cy="38" r="3.4" fill="#e3a9a9" opacity="0.75" />
-      {mood === "happy" || mood === "sing" ? (
-        <>
-          <path d="M19 32 Q22 28 25 32" stroke="#16233f" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          <path d="M39 32 Q42 28 45 32" stroke="#16233f" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        </>
-      ) : mood === "sad" ? (
-        <>
-          <path d="M19 29 L25 32 M25 29 L19 32" stroke="#16233f" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M39 29 L45 32 M45 29 L39 32" stroke="#16233f" strokeWidth="2.4" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <circle cx="22" cy="31" r="3" fill="#16233f" />
-          <circle cx="42" cy="31" r="3" fill="#16233f" />
-          {mood === "tense" && (
-            <>
-              <path d="M18 25 L26 27" stroke="#16233f" strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M46 25 L38 27" stroke="#16233f" strokeWidth="2.4" strokeLinecap="round" />
-            </>
-          )}
-        </>
-      )}
-      {mood === "sing" ? (
-        <ellipse cx="32" cy="39" rx="4.5" ry="5.5" fill="#16233f" />
-      ) : (
-        <path d="M27 36 L37 36 L32 42 Z" fill="#f6b73c" />
-      )}
-      <path d="M17 47 Q32 54 47 47 L47 52 Q32 59 17 52 Z" fill="#c25e5e" />
-      <path d="M20 49 Q32 55 44 49" stroke="#fffaf0" strokeWidth="1.6" fill="none" opacity="0.55" />
-      <g className="anim-scarf" style={{ transformOrigin: "44px 51px" }}>
-        <path d="M43 51 L50 51 L48 61 L44 58 L41 61 Z" fill="#c25e5e" />
-      </g>
-    </svg>
+      draggable={false}
+      className={`shrink-0 select-none ${mood === "happy" ? "anim-aomaru-jump" : "anim-aomaru-bob"}`}
+    />
   );
 }
 
