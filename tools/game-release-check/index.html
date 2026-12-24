@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゲーム公開前チェック</title>
+<style>
+  /* 型紙: 文字5段階(28/20/16/14/12)・色5色・角丸8px・枠2px・余白4/8/12/16/24/32 */
+  :root{--ink:#1a2332;--paper:#f7f5ef;--surface:#ffffff;--accent:#3f9fd8;--fail:#c73e2e;--muted:#5a6472}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+  main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:28px;line-height:1.3;margin:0 0 8px;letter-spacing:-.02em}
+  .lead{font-size:14px;color:var(--muted);margin:0 0 24px}
+  h2{font-size:20px;margin:32px 0 4px}
+  .sub{font-size:14px;color:var(--muted);margin:0 0 12px}
+  label.field{display:block;font-size:14px;font-weight:700;margin:0 0 12px}
+  input[type=text],textarea{width:100%;margin-top:4px;padding:12px;border:2px solid var(--ink);border-radius:8px;background:var(--surface);font:inherit;font-size:16px;color:var(--ink)}
+  textarea{min-height:64px;resize:vertical}
+  .item{background:var(--surface);border:2px solid var(--ink);border-radius:8px;padding:12px 16px;margin:0 0 12px}
+  .item .head{display:flex;gap:8px;align-items:baseline}
+  .code{font-weight:700;color:var(--accent);font-size:14px}
+  .name{font-weight:700}
+  .how{font-size:14px;color:var(--muted);margin:4px 0 12px}
+  .choices{display:flex;gap:8px;flex-wrap:wrap}
+  .choices button{min-width:88px;min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .choices button[aria-pressed=true][data-v=pass]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .choices button[aria-pressed=true][data-v=fail]{background:var(--fail);border-color:var(--fail);color:#fff}
+  .choices button[aria-pressed=true][data-v=na]{background:var(--muted);border-color:var(--muted);color:#fff}
+  .note{margin-top:8px}
+  .note input{width:100%;padding:8px 12px;border:1px solid var(--muted);border-radius:8px;font:inherit;font-size:14px;color:var(--ink)}
+  #verdict{border:2px solid var(--ink);border-radius:8px;background:var(--surface);padding:16px;margin:32px 0 16px}
+  #verdict .big{font-size:20px;font-weight:700}
+  #verdict p{font-size:14px;color:var(--muted);margin:4px 0 0}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .actions button{min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .actions button.primary{background:var(--ink);color:#fff}
+  #out{width:100%;min-height:160px;margin-top:12px;padding:12px;border:1px solid var(--muted);border-radius:8px;font:12px/1.6 ui-monospace,monospace;display:none}
+  .foot{font-size:12px;color:var(--muted);margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ゲーム公開前チェック</h1>
+  <p class="lead">A（必須ゲート）が全項目合格で公開可。B（品質）は記録して次回へ。C（公開準備）は公開先ごとに必要なものだけ。判定は実機（スマホ）で行い、A9の触り心地は自動確認で代わりません。</p>
+
+  <label class="field">対象ゲーム名<input type="text" id="game" placeholder="例：色当てイルミネーション"></label>
+  <label class="field">判定者<input type="text" id="judge" placeholder="例：hiroki（実機）"></label>
+
+  <div id="sections"></div>
+
+  <label class="field" style="margin-top:32px">実機判定（感想をそのまま）<textarea id="feel" placeholder="例：遊びにくい。指で隠れて見えない"></textarea></label>
+
+  <div id="verdict" role="status"><span class="big" id="verdictBig">未判定</span><p id="verdictSub">A項目の判定が終わると結論が出ます。</p></div>
+
+  <div class="actions">
+    <button class="primary" id="exportBtn" type="button">記録をMarkdownで出す</button>
+    <button id="copyBtn" type="button">コピー</button>
+    <button id="resetBtn" type="button">全部消す</button>
+  </div>
+  <textarea id="out" readonly aria-label="生成された記録"></textarea>
+  <p class="foot">入力はこの端末のブラウザにだけ保存されます。仕様：game-release-check-spec（2026-12-24たたき台）のA10＋B7＋C6＝23項目。</p>
+</main>
+<script>
+"use strict";
+const SECTIONS=[
+ {key:"A",title:"A. 必須ゲート",sub:"1つでも不合格なら公開しない",items:[
+  ["A1","起動","実機で開いて3秒以内にタイトルか開始画面が表示され、真っ白・エラー表示がない"],
+  ["A2","開始操作","開始ボタン（または最初の操作）が1回で効き、ゲームが始まる"],
+  ["A3","主操作の成立","中核の操作を10回行い、10回とも意図どおり反応する。無反応・誤反応が0回"],
+  ["A4","操作の穴なし","どこを触っても詰みや意図しない画面遷移が起きない。連打・同時タップ・画面端タップでも壊れない"],
+  ["A5","終了と結果","制限時間・終了条件で結果画面に到達し、スコア等の結果が表示される"],
+  ["A6","リプレイ","結果画面から再プレイでき、2周目も最後まで遊べる。スコア・状態が二重加算されない"],
+  ["A7","スマホ表示","390px幅で横スクロールがなく、はみ出しがない。タップ対象は44px以上"],
+  ["A8","文字の可読性","本文・数値が背景に沈んでいない。同系色の重なりがない"],
+  ["A9","触り心地（実機）","実機で1周遊び「遊びにくい」と感じない。入力遅延・判定のずれ・指で隠れる、のいずれもない"],
+  ["A10","ジャンルの本質","一言で「何のゲームか」を言え、ジャンルの核が最初の10秒で体験できる"]]},
+ {key:"B",title:"B. 品質",sub:"不合格でも公開可。記録して次回ブラッシュアップへ",items:[
+  ["B1","起伏","時間・リスク・驚きの波が60秒内に3回以上ある"],
+  ["B2","制限性","有限の資源があり、使い切る判断が発生する"],
+  ["B3","失敗の見せ方","失敗が笑える・観客が口を出せる・結果が記号で残る、のうち1つ以上"],
+  ["B4","視覚バランス","前景（遊び）が主役で背景は空気。強い色は意味のある瞬間だけ"],
+  ["B5","難易度の段差","難易度変化が段階的で、序盤10秒で理不尽に終わらない"],
+  ["B6","音と反応","操作・成功・失敗に音か視覚の反応がある。消音でも遊べる"],
+  ["B7","仕様の一致","仕様書と実装が一致している"]]},
+ {key:"C",title:"C. 公開準備",sub:"公開先ごとに必要なものだけ。不要な項目は「対象外」",items:[
+  ["C1","説明文","「遊びの名前＋探す言葉」で検索に当たる説明文になっている"],
+  ["C2","実画面・GIF","紹介画像が実画面で、操作内容が伝わる"],
+  ["C3","状態表示の正直さ","未完成・試作中はそう表示され、未実装UIを実績として描いていない"],
+  ["C4","リンク到達","公開先URLが実際に開け、リンク切れがない"],
+  ["C5","AI利用の開示","公開先が求める生成AI利用の開示欄が記入済み"],
+  ["C6","価格・条件","有料・無料の別と条件が公開先の表示と一致している"]]}
+];
+const LABEL={pass:"合格",fail:"不合格",na:"対象外",unset:"未判定"};
+const KEY="game-release-check-v1";
+let state=JSON.parse(localStorage.getItem(KEY)||"{}");
+state.items=state.items||{};
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+function render(){
+  $("game").value=state.game||"";$("judge").value=state.judge||"";$("feel").value=state.feel||"";
+  const wrap=$("sections");wrap.innerHTML="";
+  for(const sec of SECTIONS){
+    const h=document.createElement("h2");h.textContent=sec.title;wrap.appendChild(h);
+    const p=document.createElement("p");p.className="sub";p.textContent=sec.sub;wrap.appendChild(p);
+    for(const [code,name,how] of sec.items){
+      const cur=state.items[code]||{};
+      const div=document.createElement("div");div.className="item";
+      div.innerHTML='<div class="head"><span class="code"></span><span class="name"></span></div><p class="how"></p>';
+      div.querySelector(".code").textContent=code;
+      div.querySelector(".name").textContent=name;
+      div.querySelector(".how").textContent=how;
+      const ch=document.createElement("div");ch.className="choices";
+      for(const v of ["pass","fail","na"]){
+        const b=document.createElement("button");b.type="button";b.dataset.v=v;b.textContent=LABEL[v];
+        b.setAttribute("aria-pressed",String(cur.v===v));
+        b.onclick=()=>{state.items[code]={...state.items[code],v:cur.v===v?undefined:v};save();render();};
+        ch.appendChild(b);
+      }
+      div.appendChild(ch);
+      const note=document.createElement("div");note.className="note";
+      const inp=document.createElement("input");inp.type="text";inp.placeholder="観察した事実を1行（不合格・気づき）";inp.value=cur.note||"";
+      inp.oninput=()=>{state.items[code]={...state.items[code],note:inp.value};save();};
+      note.appendChild(inp);div.appendChild(note);
+      wrap.appendChild(div);
+    }
+  }
+  verdict();
+}
+function verdict(){
+  const a=SECTIONS[0].items.map(i=>i[0]);
+  const fails=a.filter(c=>(state.items[c]||{}).v==="fail");
+  const unset=a.filter(c=>!["pass","na"].includes((state.items[c]||{}).v)&&!fails.includes(c));
+  let big,sub;
+  if(fails.length){big="結論：修正して再点検";sub="A不合格："+fails.join("、")+"。公開しない。";}
+  else if(unset.length){big="結論：未判定（A残り"+unset.length+"項目）";sub="未判定："+unset.join("、")+"。実機判定A9を含む全項目が要る。";}
+  else{big="結論：公開可（A全項目合格）";sub="Bの気づきは次回ブラッシュアップの入力へ。";}
+  $("verdictBig").textContent=big;$("verdictSub").textContent=sub;
+  return big.replace("結論：","");
+}
+function markdown(){
+  const today=new Date().toISOString().slice(0,10);
+  const lines=["# 公開前チェック記録","",
+    "- 対象ゲーム名："+(state.game||"（未記入）"),
+    "- 日付："+today,
+    "- 判定者："+(state.judge||"（未記入）"),""];
+  for(const sec of SECTIONS){
+    lines.push("## "+sec.title,"");
+    for(const [code,name] of sec.items){
+      const cur=state.items[code]||{};
+      lines.push("- "+code+" "+name+"："+LABEL[cur.v||"unset"]+(cur.note?"（"+cur.note+"）":""));
+    }
+    lines.push("");
+  }
+  lines.push("## 実機判定","",state.feel||"（未記入）","","## 結論","",verdict(),"");
+  return lines.join("\n");
+}
+for(const [id,key] of [["game","game"],["judge","judge"],["feel","feel"]])
+  $(id).addEventListener("input",e=>{state[key]=e.target.value;save();});
+$("exportBtn").onclick=()=>{const o=$("out");o.value=markdown();o.style.display="block";o.focus();};
+$("copyBtn").onclick=async()=>{const o=$("out");o.value=markdown();o.style.display="block";
+  try{await navigator.clipboard.writeText(o.value);$("copyBtn").textContent="コピー済み";}
+  catch(e){o.select();document.execCommand("copy");$("copyBtn").textContent="コピー済み";}
+  setTimeout(()=>$("copyBtn").textContent="コピー",1500);};
+$("resetBtn").onclick=()=>{if(confirm("入力を全部消しますか？")){state={items:{}};save();$("out").style.display="none";render();}};
+render();
+</script>
+</body>
+</html>
