@@ -9,7 +9,7 @@
   :root{--ink:#1a2332;--paper:#f7f5ef;--surface:#ffffff;--accent:#3f9fd8;--fail:#c73e2e;--muted:#5a6472}
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
-  main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+  main{max-width:720px;margin:0 auto;padding:24px 16px 112px}
   h1{font-size:28px;line-height:1.3;margin:0 0 8px;letter-spacing:-.02em}
   .lead{font-size:14px;color:var(--muted);margin:0 0 24px}
   h2{font-size:20px;margin:32px 0 4px}
@@ -37,6 +37,11 @@
   .actions button.primary{background:var(--ink);color:#fff}
   #out{width:100%;min-height:160px;margin-top:12px;padding:12px;border:1px solid var(--muted);border-radius:8px;font:12px/1.6 ui-monospace,monospace;display:none}
   .foot{font-size:12px;color:var(--muted);margin-top:24px}
+  .item,#verdict{scroll-margin-top:16px}
+  #progress{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#fff}
+  #progress .inner{max-width:720px;margin:0 auto;padding:8px 16px calc(8px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between}
+  #progressText{font-size:14px;font-weight:700}
+  #nextBtn{min-height:44px;padding:8px 16px;border:2px solid #fff;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -62,6 +67,7 @@
   <textarea id="out" readonly aria-label="生成された記録"></textarea>
   <p class="foot">入力はこの端末のブラウザにだけ保存されます。仕様：game-release-check-spec（2026-12-24たたき台）のA10＋B7＋C6＝23項目。</p>
 </main>
+<div id="progress" role="status"><div class="inner"><span id="progressText">A 残り10項目</span><button id="nextBtn" type="button">次の未判定 A1へ</button></div></div>
 <script>
 "use strict";
 const SECTIONS=[
@@ -96,6 +102,7 @@ const LABEL={pass:"合格",fail:"不合格",na:"対象外",unset:"未判定"};
 const KEY="game-release-check-v1";
 const $=id=>document.getElementById(id);
 let state={items:{}};
+let nextTarget="item-A1";
 try{
   const loaded=JSON.parse(localStorage.getItem(KEY)||"{}");
   if(loaded&&typeof loaded==="object"&&!Array.isArray(loaded)){
@@ -121,7 +128,7 @@ function render(){
     const p=document.createElement("p");p.className="sub";p.textContent=sec.sub;wrap.appendChild(p);
     for(const [code,name,how] of sec.items){
       const cur=state.items[code]||{};
-      const div=document.createElement("div");div.className="item";
+      const div=document.createElement("div");div.className="item";div.id="item-"+code;
       div.innerHTML='<div class="head"><span class="code"></span><span class="name"></span></div><p class="how"></p>';
       div.querySelector(".code").textContent=code;
       div.querySelector(".name").textContent=name;
@@ -157,6 +164,20 @@ function verdict(){
   else if(unset.length){big="結論：未判定（A残り"+unset.length+"項目）";sub="未判定："+unset.join("、")+"。実機判定A9は合格と実機の感想の記入が必須。";}
   else{big="結論：公開可（A全項目合格）";sub="Bの気づきは次回ブラッシュアップの入力へ。";}
   $("verdictBig").textContent=big;$("verdictSub").textContent=sub;
+  if(unset.length){
+    $("progressText").textContent="A 残り"+unset.length+"項目"+(fails.length?"（不合格"+fails.length+"件）":"");
+    if(unset[0]==="A9"&&(state.items.A9||{}).v==="pass"&&!feelRecorded){
+      nextTarget="feel";$("nextBtn").textContent="実機の感想を書く";
+    }else{
+      nextTarget="item-"+unset[0];$("nextBtn").textContent="次の未判定 "+unset[0]+"へ";
+    }
+  }else if(fails.length){
+    $("progressText").textContent="A 不合格"+fails.length+"件";
+    nextTarget="item-"+fails[0];$("nextBtn").textContent="不合格 "+fails[0]+"へ";
+  }else{
+    $("progressText").textContent="A 全項目合格";
+    nextTarget="verdict";$("nextBtn").textContent="結論へ";
+  }
   return big.replace("結論：","");
 }
 function markdown(){
@@ -185,6 +206,13 @@ $("copyBtn").onclick=async()=>{const o=$("out");o.value=markdown();o.style.displ
   catch(e){o.select();document.execCommand("copy");$("copyBtn").textContent="コピー済み";}
   setTimeout(()=>$("copyBtn").textContent="コピー",1500);};
 $("resetBtn").onclick=()=>{if(confirm("入力を全部消しますか？")){state={items:{}};save();$("out").style.display="none";render();}};
+$("nextBtn").onclick=()=>{
+  const el=$(nextTarget);
+  if(!el||!el.scrollIntoView)return;
+  const reduced=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
+  if(nextTarget==="feel"&&el.focus)el.focus({preventScroll:true});
+};
 render();
 </script>
 </body>
