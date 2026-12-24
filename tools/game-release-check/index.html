@@ -58,6 +58,7 @@
     <button id="copyBtn" type="button">コピー</button>
     <button id="resetBtn" type="button">全部消す</button>
   </div>
+  <p id="storageStatus" role="status" aria-live="polite" style="color:#a33"></p>
   <textarea id="out" readonly aria-label="生成された記録"></textarea>
   <p class="foot">入力はこの端末のブラウザにだけ保存されます。仕様：game-release-check-spec（2026-12-24たたき台）のA10＋B7＋C6＝23項目。</p>
 </main>
@@ -93,10 +94,25 @@ const SECTIONS=[
 ];
 const LABEL={pass:"合格",fail:"不合格",na:"対象外",unset:"未判定"};
 const KEY="game-release-check-v1";
-let state=JSON.parse(localStorage.getItem(KEY)||"{}");
-state.items=state.items||{};
 const $=id=>document.getElementById(id);
-function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+let state={items:{}};
+try{
+  const loaded=JSON.parse(localStorage.getItem(KEY)||"{}");
+  if(loaded&&typeof loaded==="object"&&!Array.isArray(loaded)){
+    state=loaded;
+    if(!state.items||typeof state.items!=="object"||Array.isArray(state.items))state.items={};
+  }
+}catch(e){
+  $("storageStatus").textContent="保存済みの記録を読み込めませんでした。再点検してください。";
+}
+function save(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify(state));
+    $("storageStatus").textContent="";
+  }catch(e){
+    $("storageStatus").textContent="保存できませんでした。画面の判定は最新です。再読み込み前にMarkdownを出力してください。";
+  }
+}
 function render(){
   $("game").value=state.game||"";$("judge").value=state.judge||"";$("feel").value=state.feel||"";
   const wrap=$("sections");wrap.innerHTML="";
@@ -139,7 +155,8 @@ function verdict(){
   return big.replace("結論：","");
 }
 function markdown(){
-  const today=new Date().toISOString().slice(0,10);
+  const now=new Date();
+  const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
   const lines=["# 公開前チェック記録","",
     "- 対象ゲーム名："+(state.game||"（未記入）"),
     "- 日付："+today,

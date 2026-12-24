@@ -13,3 +13,7 @@
 - JS構文チェック通過、結論ロジック（未判定／公開可／修正して再点検）の単体確認通過
 - ローカルHTTP配信で200応答を確認
 - 実機（スマホ）での触り心地・表示は未確認。完成表示はしない
+
+## Review regression (2026-12-24)
+
+Run `node tools/game-release-check/review-regression.mjs` from the repository root. Eight deterministic assertions exercise the actual inline script with a minimal DOM and simulated storage: initial and all-pass verdicts, local JST midnight date, storage-failure verdict and warning, Markdown export, storage recovery and saved failure state. No packages, network, CI or real device are used. Actual browser/device checks remain outstanding.
