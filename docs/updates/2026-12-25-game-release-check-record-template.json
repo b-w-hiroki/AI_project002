@@ -1,0 +1,23 @@
+{
+  "summary": "Release-check record index and reusable template with version identity and retest separation",
+  "areas": {
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "Adds only guidance and Markdown record fields for development QA; existing game release criteria, runtime and deployment workflows remain unchanged."
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "No changes to game code, shared architecture, storage or checklist UI. Distinguishes manually recorded versions and retests and explicitly documents existing local-storage limitation."
+      }
+    }
+  },
+  "validation": [
+    "Compare template item IDs and order against the 23-item checklist and preserve the historical trial record.",
+    "Check file reference targets and separate names for differing revisions and retests, and original A6/A9/A10 criteria.",
+    "Run repository documentation checker and existing Node regression locally."
+  ],
+  "limitations": [
+    "No actual game/physical-device/portal test, no automated per-version state separation, no release or deployment approval. Historical record's A10 static finding does not establish the first ten seconds of actual play."
+  ]
+}
