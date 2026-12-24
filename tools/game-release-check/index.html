@@ -49,7 +49,7 @@
 
   <div id="sections"></div>
 
-  <label class="field" style="margin-top:32px">実機判定（感想をそのまま）<textarea id="feel" placeholder="例：遊びにくい。指で隠れて見えない"></textarea></label>
+  <label class="field" style="margin-top:32px">実機判定（A9必須：感想をそのまま）<textarea id="feel" placeholder="例：遊びにくい。指で隠れて見えない"></textarea></label>
 
   <div id="verdict" role="status"><span class="big" id="verdictBig">未判定</span><p id="verdictSub">A項目の判定が終わると結論が出ます。</p></div>
 
@@ -127,7 +127,7 @@ function render(){
       div.querySelector(".name").textContent=name;
       div.querySelector(".how").textContent=how;
       const ch=document.createElement("div");ch.className="choices";
-      for(const v of ["pass","fail","na"]){
+      for(const v of code==="A9"?["pass","fail"]:["pass","fail","na"]){
         const b=document.createElement("button");b.type="button";b.dataset.v=v;b.textContent=LABEL[v];
         b.setAttribute("aria-pressed",String(cur.v===v));
         b.onclick=()=>{state.items[code]={...state.items[code],v:cur.v===v?undefined:v};save();render();};
@@ -146,10 +146,15 @@ function render(){
 function verdict(){
   const a=SECTIONS[0].items.map(i=>i[0]);
   const fails=a.filter(c=>(state.items[c]||{}).v==="fail");
-  const unset=a.filter(c=>!["pass","na"].includes((state.items[c]||{}).v)&&!fails.includes(c));
+  const feelRecorded=typeof state.feel==="string"&&state.feel.trim().length>0;
+  const unset=a.filter(c=>{
+    const value=(state.items[c]||{}).v;
+    if(fails.includes(c))return false;
+    return c==="A9"?value!=="pass"||!feelRecorded:!["pass","na"].includes(value);
+  });
   let big,sub;
   if(fails.length){big="結論：修正して再点検";sub="A不合格："+fails.join("、")+"。公開しない。";}
-  else if(unset.length){big="結論：未判定（A残り"+unset.length+"項目）";sub="未判定："+unset.join("、")+"。実機判定A9を含む全項目が要る。";}
+  else if(unset.length){big="結論：未判定（A残り"+unset.length+"項目）";sub="未判定："+unset.join("、")+"。実機判定A9は合格と実機の感想の記入が必須。";}
   else{big="結論：公開可（A全項目合格）";sub="Bの気づきは次回ブラッシュアップの入力へ。";}
   $("verdictBig").textContent=big;$("verdictSub").textContent=sub;
   return big.replace("結論：","");
@@ -173,7 +178,7 @@ function markdown(){
   return lines.join("\n");
 }
 for(const [id,key] of [["game","game"],["judge","judge"],["feel","feel"]])
-  $(id).addEventListener("input",e=>{state[key]=e.target.value;save();});
+  $(id).addEventListener("input",e=>{state[key]=e.target.value;save();if(key==="feel")verdict();});
 $("exportBtn").onclick=()=>{const o=$("out");o.value=markdown();o.style.display="block";o.focus();};
 $("copyBtn").onclick=async()=>{const o=$("out");o.value=markdown();o.style.display="block";
   try{await navigator.clipboard.writeText(o.value);$("copyBtn").textContent="コピー済み";}
