@@ -1,0 +1,23 @@
+{
+  "summary": "Standalone release checklist and correction for calendar-local export and storage failure",
+  "areas": {
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "Standalone local review checklist; no game runtime, release workflow or public portal behavior is changed."
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "The review tool is self-contained, preserves the existing release checklist contract and does not change shared game architecture."
+      }
+    }
+  },
+  "validation": [
+    "Local Node regression checks for initial verdict, A-pass, A9 failure after storage failure, local-date export at JST midnight, and storage recovery.",
+    "Repository documentation checker run after committing.",
+    "A9 non-waivable: missing or whitespace-only physical observation and legacy NA values cannot produce a positive verdict. A9 NA control removed. Synthetic observations are test fixtures only."
+  ],
+  "limitations": [
+    "No physical mobile device, external portal, GitHub Actions or real game-feel validation; the checklist records human observations, not automatic release approval."
+  ]
+}
