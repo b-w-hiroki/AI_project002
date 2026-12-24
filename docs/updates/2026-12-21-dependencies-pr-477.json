@@ -1,23 +1,27 @@
 {
-  "summary": "PR #477 fist-legend の依存更新に伴う文書影響確認",
+  "summary": "PR #477 fist-legend の依存更新およびテスト判定の整合性確認",
   "areas": {
     "fist-legend": {
       "spec": {
         "status": "unchanged",
-        "reason": "依存バージョン更新のみで、ゲームの操作・ルール・保存形式を変更するソース差分がない。挙動の最終判定は回帰検査による。"
+        "reason": "依存バージョン更新とE2Eの同一フレーム判定・テスト分割のみ。ゲームの操作・ルール・保存形式を変更する製品ソース差分なし。挙動の最終判定は正式回帰検査による。"
       },
       "design": {
         "status": "unchanged",
-        "reason": "既存の構成と公開インターフェースを維持し、依存パッケージの固定版のみ更新。新規機能や設計変更なし。"
+        "reason": "既存構成・公開インターフェースを維持。検査の判定タイミングのみ改善、既存18画面・操作・合格基準を維持し、負例を追加。"
       }
     }
   },
   "validation": [
     "固定HEAD 3c01819a0c8202d89a532d59a30bea45b3f096d1、対象package.jsonとpackage-lock.jsonのみ確認。公式npmのresolvedとintegrityを確認。",
-    "初期main d47065eccf0fdfc04b6ddc04d4018131b55834fcへ関連するPhaser4.3.0とfrontend-toolchain更新を統合した隔離Windows候補で npm ci --ignore-scripts、lint、typecheck、unit 62/62、build 合格。個別PR単独の検査とは区別。"
+    "初期main d47065eccf0fdfc04b6ddc04d4018131b55834fcへ関連するPhaser4.3.0とfrontend-toolchain更新を統合した隔離Windows候補で npm ci --ignore-scripts、lint、typecheck、unit 62/62、build 合格。個別PR単独の検査とは区別。",
+    "元HEAD 8f075b05 の正式CI Fist Chrome 45/48（canvas、回転ready ring、攻撃表現）。別途基準・候補で攻撃位置戻り後もFX visibleが残る時間窓を観測。旧画像を新規成功証跡としない。",
+    "検査のみの修正候補は3固定構成×Chrome/WebKitの対象6件ずつ36/36合格。旧位置・逆方向・ガード・透明FXと欠落/重複/引伸し画面を拒否。判定基準、実入力、全18画面、30秒上限を維持。",
+    "修正済みテストblob bd5610dc500e28332ac63995078e13cabc910f2d はPR単独および現main合成のChrome51/51＋WebKit51/51ずつ、計204/204（単一worker、retry0）。両候補unit62/62、lint/typecheck/build、文書検査18/18と影響検査合格。"
   ],
   "limitations": [
     "正式GitHub Actions、WebKit、物理端末、外部Portal、全E2Eは未確認。初回合成候補の静的検査だけではリリース承認としない。",
-    "依存更新の採否と相互作用は正式CI・回帰検査で最終確認する。"
+    "依存更新の採否と相互作用は正式CI・回帰検査で最終確認する。",
+    "元HEADの正式CI不合格は保持。遠隔CIの時間超過原因は未確定。現候補の正式CI・実機は別ゲート。配信なし。"
   ]
 }
