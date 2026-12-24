@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 import { AudioEngine } from "./audio";
 import {
 EMPTY_TAP_LIMIT,
@@ -1309,6 +1310,15 @@ function hexA(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/** あおまる基準v2 PNG：タイトル／結果の案内役（操作領域には置かない）。 */
+function AomaruGuide({ mood, size = 76 }: { mood: "normal" | "smile" | "worried"; size?: number }) {
+  return (
+    <img src={AOMARU[mood]} alt="案内役のあおまる" width={size} height={size} draggable={false}
+      className="pointer-events-none mx-auto block"
+      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />
+  );
+}
+
 // ------------------------------------------------------------------ title
 
 function TitleScreen(props: {
@@ -1355,7 +1365,8 @@ function TitleScreen(props: {
               />
             ))}
           </div>
-          <h1 className="mt-2 text-4xl font-black tracking-wide">リズムタップ</h1>
+          <div className="mt-2"><AomaruGuide mood="normal" size={72} /></div>
+          <h1 className="mt-1 text-4xl font-black tracking-wide">リズムタップ</h1>
           <p className="mt-1 text-[15px] font-medium text-[var(--dim)]">
             拍を叩くほど、商店街に明かりと観客が増える
           </p>
@@ -1768,7 +1779,8 @@ function ResultScreen(props: {
         >
           {r.rank}
         </div>
-        <div className="mt-3 text-xl font-black">{r.title}</div>
+        <div className="mt-2"><AomaruGuide mood={r.rank === "S" || r.rank === "A" ? "smile" : r.rank === "D" ? "worried" : "normal"} size={64} /></div>
+        <div className="mt-1 text-xl font-black">{r.title}</div>
         {r.isBest && (
           <div className="mt-2 inline-block rounded-full bg-[var(--accent)] px-4 py-1 font-black text-[var(--on-accent)]">
             ベスト更新！

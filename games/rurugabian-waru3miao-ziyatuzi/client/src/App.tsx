@@ -20,6 +20,7 @@ VolumeX,
 X,
 } from "lucide-react";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 
 /* ------------------------------------------------------------------ */
 /* Game constants                                                      */
@@ -377,43 +378,16 @@ class SoundBox {
 /* Small pieces                                                        */
 /* ------------------------------------------------------------------ */
 
-/** あおまる：青い丸体・白いおなか・黄くちばし・ほっぺ・頭の羽1枚。 */
+/** あおまる基準v2 PNG。laugh→smile / happy→smug / shout→surprised に読み替え。 */
 function Bird({ mood = "normal", size = 72 }: {
   mood?: "normal" | "laugh" | "happy" | "shout";
   size?: number;
 }) {
-  const ink = "#2b2620";
+  const src = mood === "laugh" ? AOMARU.smile : mood === "happy" ? AOMARU.smug : mood === "shout" ? AOMARU.surprised : AOMARU.normal;
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" role="img"
-      aria-label="あおまる" className={mood === "laugh" ? "bird-laugh" : "bird-bob"}>
-      <path d="M50 14 Q56 2 66 4 Q58 10 56 18 Z" fill="#2a729f" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-      <circle cx="50" cy="54" r="38" fill="#3d9bd6" stroke={ink} strokeWidth="3.5" />
-      <ellipse cx="50" cy="70" rx="21" ry="17" fill="#fffaf0" />
-      <circle cx="27" cy="60" r="6" fill="#f4a7b9" opacity="0.85" />
-      <circle cx="73" cy="60" r="6" fill="#f4a7b9" opacity="0.85" />
-      {mood === "laugh" ? (
-        <>
-          <path d="M30 46 Q36 40 42 46" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M58 46 Q64 40 70 46" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-        </>
-      ) : mood === "happy" ? (
-        <>
-          <circle cx="36" cy="44" r="4" fill={ink} />
-          <circle cx="64" cy="44" r="4" fill={ink} />
-          <path d="M28 34 L44 38 M72 34 L56 38" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <circle cx="36" cy="45" r="4.2" fill={ink} />
-          <circle cx="64" cy="45" r="4.2" fill={ink} />
-        </>
-      )}
-      {mood === "shout" || mood === "laugh" ? (
-        <path d="M40 54 L60 54 L50 68 Z" fill="#f5b301" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-      ) : (
-        <path d="M41 53 L59 53 L50 63 Z" fill="#f5b301" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
-      )}
-    </svg>
+    <img src={src} alt="あおまる" width={size} height={size} draggable={false}
+      className={mood === "laugh" ? "bird-laugh" : "bird-bob"}
+      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />
   );
 }
 

@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 import {
 BOARD_CLEAR_BONUS,
 CLEAR_TIME_BONUS_MS,
@@ -1053,6 +1054,15 @@ export function App() {
 
 // ---------------------------------------------------------------------------
 
+/** あおまる基準v2 PNG：タイトル／結果の案内役（カード操作には重ねない）。 */
+function AomaruGuide({ mood, size = 72 }: { mood: "normal" | "smile" | "worried"; size?: number }) {
+  return (
+    <img src={AOMARU[mood]} alt="案内役のあおまる" width={size} height={size} draggable={false}
+      className="pointer-events-none mx-auto block"
+      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />
+  );
+}
+
 function TitleScreen(props: {
   bestScore: number | null;
   totalPlays: number;
@@ -1088,6 +1098,8 @@ function TitleScreen(props: {
         <p className="rise-in mt-2 text-base font-black text-[#26303a]" style={{ animationDelay: "110ms" }}>
           金のペアを追うか、確実にそろえるか。
         </p>
+
+        <div className="mt-3"><AomaruGuide mood="normal" size={68} /></div>
 
         {/* demo cards: a matched pair and two backs */}
         <div className="mt-5 flex w-full max-w-80 gap-2.5" aria-hidden="true">
@@ -1196,7 +1208,8 @@ function ResultScreen(props: {
           タイムアップ！
         </p>
 
-        <div className="relative mt-3">
+        <div className="mt-2"><AomaruGuide mood={result.rank === "C" ? "worried" : result.rank === "B" ? "normal" : "smile"} size={60} /></div>
+        <div className="relative mt-2">
           <div
             className="stamp-in flex h-32 w-32 items-center justify-center rounded-full border-8 bg-[#fffaf0]/70"
             style={{ borderColor: rankColor }}

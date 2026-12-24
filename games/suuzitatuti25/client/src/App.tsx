@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 
 type Phase = "title" | "playing" | "result";
 type Rank = "S" | "A" | "B" | "C";
@@ -90,6 +91,15 @@ function FeatherMark({ className }: { className?: string }) {
       />
       <path d="M5 19C8 13 13 8 19 5" stroke={INK} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** あおまる基準v2 PNG：タイトル／結果の案内役（盤面の操作には重ねない）。 */
+function AomaruGuide({ mood, size = 64 }: { mood: "normal" | "smile" | "worried"; size?: number }) {
+  return (
+    <img src={AOMARU[mood]} alt="案内役のあおまる" width={size} height={size} draggable={false}
+      className="pointer-events-none shrink-0"
+      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />
   );
 }
 
@@ -704,7 +714,8 @@ export function App() {
                 <p className="mt-16 text-[clamp(24px,10cqw,42px)] leading-tight font-black tracking-tight whitespace-nowrap">
                   すうじ<span style={{ color: BLUE }}>タッチ</span>25
                 </p>
-                <p className="mt-2 text-base font-bold">1→25を速く繋ぐほど、青い軌跡が盤面に残る。</p>
+                <div className="mt-1 flex justify-center"><AomaruGuide mood="normal" size={60} /></div>
+                <p className="mt-1 text-base font-bold">1→25を速く繋ぐほど、青い軌跡が盤面に残る。</p>
                 <div className="mt-5 space-y-2 text-sm font-bold">
                   <p className="rounded-full bg-[#fffdf7] px-4 py-1.5 ring-2 ring-[#26221c]/10">
                     ミスは +1秒・つながりが切れる
@@ -713,7 +724,7 @@ export function App() {
                     <FeatherMark className="h-5 w-5" /> 黄の羽根を4連以上で取ると -1秒
                   </p>
                 </div>
-                <p className="mt-5 text-xs font-bold text-[#6f6a5e]">S：18秒以内　A：25秒以内　B：35秒以内</p>
+                <p className="mt-3 text-xs font-bold text-[#6f6a5e]">S：18秒以内　A：25秒以内　B：35秒以内</p>
               </div>
             )}
 
@@ -774,9 +785,7 @@ export function App() {
                         </p>
                       </div>
                     </div>
-                    <p className="mt-2 text-xs font-bold text-[#6f6a5e]">
-                      最大{result.maxCombo}連・ミス{result.mistakes}回・羽根{result.feathers.length}枚
-                    </p>
+                    <div className="mt-1 flex items-center gap-2"><AomaruGuide mood={result.rank === "S" || result.rank === "A" ? "smile" : result.rank === "C" ? "worried" : "normal"} size={40} /><p className="text-xs font-bold text-[#6f6a5e]">最大{result.maxCombo}連・ミス{result.mistakes}回・羽根{result.feathers.length}枚</p></div>
                     <p className="text-xs font-bold text-[#6f6a5e]">
                       実{fmt(result.rawMs)}秒 ＋{fmt(result.penaltyMs)} －{fmt(result.bonusMs)}
                     </p>

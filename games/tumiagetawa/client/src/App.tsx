@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { AOMARU_NORMAL, AOMARU_SMILE, AOMARU_SURPRISED, AOMARU_WORRIED } from "./aomaru";
 
 /* つみあげタワー — 左右に動く荷物をタップで落として積むミニゲーム
    あおまる商店街の共通型紙（リッチ版）:
@@ -38,12 +39,8 @@ const VERMILION = YELLOW; // 旧名の互換（旗の小面だけ）
 const WOOD = "#BFA27E"; // 木の茶は彩度を落として脇役に（台座・看板・手前の箱。墨文字で4.5:1以上）
 const WARM_LIGHT = "#F3DFA8"; // 暖かい光の面（太陽・窓・提灯。黄の原色ではなく淡く）
 const HEAVY_FILL = "#2C4A5E"; // 重い荷物は黄の大面にせず、濃い青灰＋黄の小帯で示す
-/* 青い鳥は鳥青2色＋紙色＋黄の小面だけで作る */
+/* あおまるは基準v2透過PNG(./aomaru.ts)。フォールバック描画用に鳥青だけ残す */
 const BIRD_BLUE = BLUE;
-const BIRD_BLUE_DEEP = BLUE_DEEP;
-const BIRD_BELLY = PAPER_LIGHT;
-const BIRD_CHEEK = "#C98A5E"; // ほっぺだけ暖かい薄茶（意味のある時だけの色・小面）
-const BIRD_FOOT = YELLOW;
 
 /* 荷物は鳥青・淡青・濃青・紙の繰り返し。副色は塔に集め、黄は塔に使わない */
 const PALETTE = [BLUE, BLUE_PALE, BLUE_DEEP, PAPER_DEEP];
@@ -1540,6 +1537,20 @@ function drawMidLayer(ctx: CanvasRenderingContext2D, g: GameState, h: number) {
    表情は部品（目・眉・くちばし・ほっぺ・羽の角度）の組み替えだけで作る。
    通常 / 集中（運搬中）/ 喜び（ぴったり）/ 驚き（大きく切れた・落とした）/
    悔しさ（落とした後・結果が振るわないとき） */
+/* あおまる基準v2透過PNG。mood読み替え: joy→smile / surprise→surprised / frustrated→worried / normal・focus→normal。
+   翼flapは全体の上下動(flapBob)で代替。旧SVG相当の黄マフラーはPNGに無いため外した。 */
+const AOMARU_IMGS: Record<string, HTMLImageElement> = {};
+for (const [key, src] of Object.entries({
+  normal: AOMARU_NORMAL,
+  smile: AOMARU_SMILE,
+  surprised: AOMARU_SURPRISED,
+  worried: AOMARU_WORRIED,
+})) {
+  const img = new Image();
+  img.src = src;
+  AOMARU_IMGS[key] = img;
+}
+
 function drawBird(ctx: CanvasRenderingContext2D, g: GameState, fever: boolean, height: number) {
   const x = g.birdX;
   const y = g.birdY;
@@ -1552,239 +1563,29 @@ function drawBird(ctx: CanvasRenderingContext2D, g: GameState, fever: boolean, h
   else if (g.phase === "playing" && g.moving) mood = "focus";
 
   const flapSpeed = mood === "joy" ? 26 : mood === "surprise" ? 30 : fever ? 24 : 16;
-  const flap = g.reduced ? 0.15 : Math.sin(g.time * flapSpeed);
+  // 翼flapの代替: 全体の上下動。喜び/驚きほど速く大きく
+  const flapBob = g.reduced ? 0 : Math.sin(g.time * flapSpeed) * (mood === "joy" || mood === "surprise" ? 3.2 : 2.2);
   const tilt = g.reduced
     ? 0
     : Math.max(-0.3, Math.min(0.3, g.birdVX * 0.0011)) + (mood === "frustrated" ? 0.08 : 0);
   const hop = mood === "joy" && !g.reduced ? Math.abs(Math.sin(g.time * 18)) * -8 : 0;
   const droop = mood === "frustrated" ? 5 : 0;
-  const blink = !g.reduced && (mood === "normal" || mood === "focus") && g.time % 3.4 > 3.26;
 
   ctx.save();
-  ctx.translate(x, y + hop + droop);
+  ctx.translate(x, y + hop + droop + flapBob);
   ctx.rotate(tilt);
-  ctx.scale(1.15, 1.15);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
 
-  // 尾羽は小さな三角1枚
-  ctx.fillStyle = BIRD_BLUE_DEEP;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-20, 8);
-  ctx.lineTo(-33, 14);
-  ctx.lineTo(-19, 17);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // 短い羽（左右の丸いしずく。筋は描かない）
-  const wingBase = mood === "joy" ? -0.8 : mood === "frustrated" ? 0.7 : mood === "surprise" ? -0.5 : 0.1;
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.translate(side * 21, 2);
-    ctx.rotate(side * (wingBase + flap * (mood === "frustrated" ? 0.08 : 0.65)));
-    ctx.fillStyle = BIRD_BLUE_DEEP;
-    ctx.beginPath();
-    ctx.ellipse(side * 7, 2, 12, 7, side * 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    // 羽の筋2本（羽ばたきで面が読める）
-    ctx.save();
-    ctx.globalAlpha = 0.45; ctx.lineWidth = 2;
-    for (const off of [-2.5, 2]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 1, off);
-      ctx.quadraticCurveTo(side * 8, off + 2.5, side * 15, off + 1);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.restore();
-  }
-
-  // 青い丸い体（平塗り＋太い輪郭）
-  ctx.fillStyle = BIRD_BLUE;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 27, 24.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // 白いおなか（面だけ、模様なし。下に寄せて顔の青を残す）
-  ctx.fillStyle = BIRD_BELLY;
-  ctx.beginPath();
-  ctx.ellipse(0, 12, 14.5, 10.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 27, 24.5, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // おなかの下側の影面（光は上から。硬い面影だけ）
-  ctx.save();
-  ctx.globalAlpha = 0.14; ctx.fillStyle = INK;
-  ctx.beginPath(); ctx.ellipse(0, 17, 13, 6.5, 0, 0, Math.PI); ctx.fill();
-  ctx.restore();
-  // 黄のマフラー（布。尾は速度と風でなびく＝動きが見える）
-  {
-    const flutter = g.reduced ? 0 : Math.sin(g.time * 9) * 3 - g.birdVX * 0.02;
-    ctx.fillStyle = YELLOW; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(-12, 14);
-    ctx.quadraticCurveTo(-32, 15 + flutter, -44, 8 + flutter * 1.7);
-    ctx.lineTo(-41, 19 + flutter * 1.7);
-    ctx.quadraticCurveTo(-26, 23 + flutter, -11, 20);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.lineWidth = 2;
-    for (const fx of [-40, -36]) { ctx.beginPath(); ctx.moveTo(fx, 12 + flutter * 1.7); ctx.lineTo(fx + 2, 19 + flutter * 1.7); ctx.stroke(); }
-    ctx.restore();
-    ctx.beginPath(); ctx.ellipse(0, 16.5, 14.5, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(-13, 16.5, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-  // 頭の小さな羽1枚（シンプルな葉形）
-  const featherTilt = mood === "frustrated" ? 0.7 : mood === "joy" ? -0.15 : 0.28;
-  const sway = g.reduced ? 0 : Math.sin(g.time * 5.2) * 0.07 - g.birdVX * 0.00045;
-  ctx.save();
-  ctx.translate(2, -22);
-  ctx.rotate(featherTilt + sway);
-  ctx.fillStyle = BIRD_BLUE_DEEP;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-6, -10, 2, -17);
-  ctx.quadraticCurveTo(9, -9, 4.5, -1);
-  ctx.quadraticCurveTo(2, 2, 0, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.restore();
-
-  // ほっぺの赤み（薄い丸だけ）
-  for (const side of [-1, 1]) {
-    ctx.fillStyle = BIRD_CHEEK;
-    ctx.globalAlpha = mood === "joy" ? 0.4 : 0.28;
-    ctx.beginPath();
-    ctx.ellipse(side * 17, 3.5, 6, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  // 眉（集中・悔しさだけ、短い線）
-  if (mood === "focus" || mood === "frustrated") {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      if (mood === "focus") {
-        ctx.moveTo(side * 13, -12);
-        ctx.lineTo(side * 6, -10.5);
-      } else {
-        ctx.moveTo(side * 13, -9.5);
-        ctx.lineTo(side * 5, -12.5);
-      }
-      ctx.stroke();
-    }
-  }
-
-  // 大きな目（集中のときだけ視線を下のブロックへ）
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
-  for (const side of [-1, 1]) {
-    const ex = side * 10;
-    if (mood === "joy") {
-      ctx.lineWidth = 3.8;
-      ctx.beginPath();
-      ctx.arc(ex, -2, 5.4, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.stroke();
-    } else if (mood === "surprise") {
-      ctx.fillStyle = PAPER;
-      ctx.beginPath();
-      ctx.arc(ex, -5, 6.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-      ctx.fillStyle = INK;
-      ctx.beginPath();
-      ctx.arc(ex, -5, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (blink || mood === "frustrated") {
-      ctx.lineWidth = 3.6;
-      ctx.beginPath();
-      if (mood === "frustrated") {
-        ctx.moveTo(ex - 5.2, -5);
-        ctx.quadraticCurveTo(ex, -2.2, ex + 5.2, -5);
-      } else {
-        ctx.moveTo(ex - 4.8, -5);
-        ctx.lineTo(ex + 4.8, -5);
-      }
-      ctx.stroke();
-    } else {
-      const ey = mood === "focus" ? -3.4 : -5;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = PAPER;
-      ctx.beginPath();
-      ctx.arc(ex - 1.7, ey - 1.9, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = INK;
-    }
-  }
-
-  // 小さな黄色いくちばし
-  ctx.fillStyle = YELLOW;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.8;
-  if (mood === "surprise") {
-    ctx.beginPath();
-    ctx.ellipse(0, 5, 4, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  } else if (mood === "joy") {
-    ctx.beginPath();
-    ctx.moveTo(-5.5, 1);
-    ctx.lineTo(5.5, 1);
-    ctx.quadraticCurveTo(0, 11, -5.5, 1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (mood === "frustrated") {
-    // 悔しさは、くちばしをぎゅっと閉じた線
-    ctx.strokeStyle = BIRD_FOOT;
-    ctx.beginPath();
-    ctx.moveTo(-4.5, 4);
-    ctx.quadraticCurveTo(0, 1.8, 4.5, 4);
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
+  const face = mood === "joy" ? "smile" : mood === "surprise" ? "surprised" : mood === "frustrated" ? "worried" : "normal";
+  const img = AOMARU_IMGS[face];
+  // 表示82x88.8。PNGのbbox下端(479/520)が旧来の足元 y+36(ロープ始点 y+34付近)に来るよう上端を -46 に置く
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, -41, -46, 82, 88.8);
   } else {
-    ctx.lineWidth = 2.4;
+    // data URI読込完了までの1フレーム用フォールバック(青い丸)
+    ctx.fillStyle = BIRD_BLUE;
     ctx.beginPath();
-    ctx.moveTo(-6, 0.5);
-    ctx.lineTo(6, 0.5);
-    ctx.lineTo(0, 7.5);
-    ctx.closePath();
+    ctx.ellipse(0, 0, 31, 28, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-  }
-
-  // 足は短い線と指2本だけ（爪なし）
-  for (const side of [-1, 1]) {
-    const fx = side * 8;
-    ctx.strokeStyle = BIRD_FOOT;
-    ctx.lineWidth = 4.4;
-    ctx.beginPath();
-    ctx.moveTo(fx, 21);
-    ctx.lineTo(fx, 28);
-    ctx.stroke();
-    ctx.lineWidth = 3.6;
-    for (const toe of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(fx, 28);
-      ctx.lineTo(fx + toe * 4.5, 32.5);
-      ctx.stroke();
-    }
   }
 
   if (mood === "surprise" && !g.reduced) {
@@ -1792,7 +1593,7 @@ function drawBird(ctx: CanvasRenderingContext2D, g: GameState, fever: boolean, h
     for (const side of [-1, 1]) {
       const dy = wrap(g.time * 52 + (side > 0 ? 13 : 0), 26);
       ctx.beginPath();
-      ctx.ellipse(side * 30, -16 + dy, 3, 4.4, side * 0.4, 0, Math.PI * 2);
+      ctx.ellipse(side * 38, -22 + dy, 3, 4.4, side * 0.4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1800,7 +1601,7 @@ function drawBird(ctx: CanvasRenderingContext2D, g: GameState, fever: boolean, h
     ctx.fillStyle = YELLOW;
     for (let i = 0; i < 3; i++) {
       const a = g.time * 3.4 + i * 2.1;
-      drawSparkle(ctx, Math.cos(a) * 36, -14 + Math.sin(a) * 12, 5);
+      drawSparkle(ctx, Math.cos(a) * 44, -18 + Math.sin(a) * 12, 5);
     }
   }
   ctx.restore();

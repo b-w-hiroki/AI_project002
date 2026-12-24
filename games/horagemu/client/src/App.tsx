@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 import {
 C,
 COMPLETE_BONUS,
@@ -130,81 +131,20 @@ function loadLocalBest(): { score: number; rank: Rank } | null {
 
 /* ================= the blue bird ================= */
 
+/** あおまる基準v2 PNG。scared→worried / happy→smile / panic→surprised / sleepy・hide→sleepy（hideは少し沈める）。視線は全体の横ずれで代替。 */
 function Bird({ mood, look, size }: { mood: Mood; look: number; size: number }) {
-  const pupilDx = look * 5;
+  const src =
+    mood === "happy" ? AOMARU.smile
+    : mood === "panic" ? AOMARU.surprised
+    : mood === "sleepy" || mood === "hide" ? AOMARU.sleepy
+    : AOMARU.worried;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 120 120"
-      role="img"
-      aria-label="案内役の青い鳥"
+    <img src={src} alt="案内役のあおまる" width={size} height={size} draggable={false}
       className={mood === "scared" || mood === "panic" ? "anim-tremble" : undefined}
-    >
-      {/* tail */}
-      <path d="M22 84 L4 100 L26 102 Z" fill={C.bird} stroke={C.night} strokeWidth="4" strokeLinejoin="round" />
-      {/* body */}
-      <ellipse cx="62" cy="68" rx="42" ry="40" fill={C.bird} stroke={C.night} strokeWidth="4" />
-      {/* belly */}
-      <ellipse cx="66" cy="84" rx="24" ry="20" fill={C.moon} />
-      {/* head tuft */}
-      <path d="M52 32 Q46 14 34 12 M62 30 Q62 12 52 6 M72 32 Q78 16 90 14" fill="none" stroke={C.bird} strokeWidth="7" strokeLinecap="round" />
-      {/* wings */}
-      {mood === "panic" ? (
-        <>
-          <ellipse cx="16" cy="44" rx="10" ry="22" fill={C.bird} stroke={C.night} strokeWidth="4" transform="rotate(-38 16 44)" />
-          <ellipse cx="108" cy="44" rx="10" ry="22" fill={C.bird} stroke={C.night} strokeWidth="4" transform="rotate(38 108 44)" />
-        </>
-      ) : mood === "hide" ? (
-        <>
-          <ellipse cx="44" cy="56" rx="15" ry="20" fill={C.bird} stroke={C.night} strokeWidth="4" transform="rotate(24 44 56)" />
-          <ellipse cx="80" cy="56" rx="15" ry="20" fill={C.bird} stroke={C.night} strokeWidth="4" transform="rotate(-24 80 56)" />
-        </>
-      ) : (
-        <ellipse cx="30" cy="74" rx="11" ry="24" fill={C.bird} stroke={C.night} strokeWidth="4" transform="rotate(18 30 74)" />
-      )}
-      {/* eyes */}
-      {mood === "happy" ? (
-        <>
-          <path d="M38 58 Q46 48 54 58" fill="none" stroke={C.night} strokeWidth="5" strokeLinecap="round" />
-          <path d="M70 58 Q78 48 86 58" fill="none" stroke={C.night} strokeWidth="5" strokeLinecap="round" />
-        </>
-      ) : mood === "sleepy" ? (
-        <>
-          <path d="M38 56 Q46 62 54 56" fill="none" stroke={C.night} strokeWidth="5" strokeLinecap="round" />
-          <path d="M70 56 Q78 62 86 56" fill="none" stroke={C.night} strokeWidth="5" strokeLinecap="round" />
-        </>
-      ) : mood === "hide" ? null : (
-        <>
-          <circle cx="46" cy="56" r={mood === "panic" ? 11 : 9} fill={C.moon} stroke={C.night} strokeWidth="3.5" />
-          <circle cx="78" cy="56" r={mood === "panic" ? 11 : 9} fill={C.moon} stroke={C.night} strokeWidth="3.5" />
-          <circle cx={46 + pupilDx} cy="58" r={mood === "panic" ? 3 : 4} fill={C.night} />
-          <circle cx={78 + pupilDx} cy="58" r={mood === "panic" ? 3 : 4} fill={C.night} />
-          {/* worried brows */}
-          <path d="M36 48 L54 41 M88 48 L70 41" stroke={C.night} strokeWidth="4.5" strokeLinecap="round" />
-        </>
-      )}
-      {/* beak */}
-      {mood === "happy" ? (
-        <path d="M54 70 Q62 80 70 70 Q62 74 54 70 Z" fill={C.orange} stroke={C.night} strokeWidth="3.5" strokeLinejoin="round" />
-      ) : mood === "panic" || mood === "scared" ? (
-        <ellipse cx="62" cy="74" rx="6" ry={mood === "panic" ? 8 : 5} fill={C.orange} stroke={C.night} strokeWidth="3.5" />
-      ) : (
-        <path d="M54 68 L70 68 L62 78 Z" fill={C.orange} stroke={C.night} strokeWidth="3.5" strokeLinejoin="round" />
-      )}
-      {/* sweat */}
-      {(mood === "scared" || mood === "panic") && (
-        <path
-          className="anim-sweat"
-          d="M100 30 Q108 44 100 50 Q92 44 100 30 Z"
-          fill={C.bird}
-          stroke={C.moon}
-          strokeWidth="3"
-        />
-      )}
-      {/* feet */}
-      <path d="M48 108 L48 114 M42 114 L54 114 M76 108 L76 114 M70 114 L82 114" stroke={C.orange} strokeWidth="4.5" strokeLinecap="round" />
-    </svg>
+      style={{
+        width: size, height: size, maxWidth: "100%", objectFit: "contain",
+        transform: `translateX(${look * 3}px)${mood === "hide" ? " translateY(6%) scale(0.94)" : ""}`,
+      }} />
   );
 }
 

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 import { sfx } from "./audio";
 import {
 ANOMALY_LABEL,
@@ -265,11 +266,7 @@ function SoundButton({
 
 type AomaruMood = "normal" | "happy" | "dizzy" | "surprised";
 
-/**
- * あおまる, the blue-bird shopkeeper of あおまる商店街. Simple round
- * silhouette on purpose: the same face, failure face and catchphrases
- * repeat across the street's games so players remember him.
- */
+/** あおまる基準v2 PNG。happy→smile / dizzy→worried / surprised→surprised。動きは全体の hop/tilt/bob で維持。 */
 function Aomaru({
   mood = "normal",
   size = 48,
@@ -279,79 +276,12 @@ function Aomaru({
   size?: number;
   bob?: boolean;
 }) {
-  // Happy hops once, dizzy tilts once (callers re-key on each reaction
-  // so the hop/tilt replays); otherwise the idle squash-bounce. Wings
-  // flap and normal eyes blink in every state via CSS.
-  const motion =
-    mood === "happy"
-      ? "aomaru-hop"
-      : mood === "dizzy"
-        ? "aomaru-tilt"
-        : bob
-          ? "aomaru-bob"
-          : "";
+  const motion = mood === "happy" ? "aomaru-hop" : mood === "dizzy" ? "aomaru-tilt" : bob ? "aomaru-bob" : "";
+  const src = mood === "happy" ? AOMARU.smile : mood === "dizzy" ? AOMARU.worried : mood === "surprised" ? AOMARU.surprised : AOMARU.normal;
   return (
-    <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
+    <img src={src} alt="あおまる" width={size} height={size} draggable={false}
       className={`shrink-0 ${motion}`}
-      role="img"
-      aria-label="あおまる"
-    >
-      {/* crest */}
-      <path d="M50 12 q-3 -9 -11 -10 q6 6 6 12 Z" fill="#2b6a94" />
-      <path d="M54 11 q2 -10 11 -12 q-4 7 -5 13 Z" fill="#3f9fd8" />
-      {/* body: flat blue with a lit top-left crescent and shaded
-          bottom edge, so he sits in the scene's light */}
-      <circle cx="50" cy="56" r="38" fill="#3f9fd8" />
-      <path
-        d="M22 34 a38 38 0 0 1 30 -15 a34 34 0 0 0 -24 22 Z"
-        fill="#fffaf0"
-        opacity="0.35"
-      />
-      <path
-        d="M24 82 a38 38 0 0 0 52 0 a42 42 0 0 1 -52 0 Z"
-        fill="#2b6a94"
-        opacity="0.55"
-      />
-      <ellipse cx="50" cy="72" rx="22" ry="17" fill="#fffaf0" />
-      {/* wings (flap around their shoulders) */}
-      <ellipse className="aomaru-wing-l" cx="15" cy="62" rx="8" ry="14" fill="#2b6a94" transform="rotate(18 15 62)" />
-      <ellipse className="aomaru-wing-r" cx="85" cy="62" rx="8" ry="14" fill="#2b6a94" transform="rotate(-18 85 62)" />
-      {/* eyes by mood */}
-      {mood === "happy" ? (
-        <>
-          <path d="M28 48 q6 -7 12 0" fill="none" stroke="#1f2a33" strokeWidth="4" strokeLinecap="round" />
-          <path d="M60 48 q6 -7 12 0" fill="none" stroke="#1f2a33" strokeWidth="4" strokeLinecap="round" />
-        </>
-      ) : mood === "dizzy" ? (
-        <>
-          <path d="M29 42 l10 10 M39 42 l-10 10" stroke="#1f2a33" strokeWidth="4" strokeLinecap="round" />
-          <path d="M61 42 l10 10 M71 42 l-10 10" stroke="#1f2a33" strokeWidth="4" strokeLinecap="round" />
-        </>
-      ) : mood === "surprised" ? (
-        <>
-          <circle cx="34" cy="47" r="6" fill="#fffaf0" />
-          <circle cx="66" cy="47" r="6" fill="#fffaf0" />
-          <circle cx="34" cy="47" r="2.6" fill="#1f2a33" />
-          <circle cx="66" cy="47" r="2.6" fill="#1f2a33" />
-        </>
-      ) : (
-        <g className="aomaru-eyes">
-          <circle cx="34" cy="47" r="4" fill="#1f2a33" />
-          <circle cx="66" cy="47" r="4" fill="#1f2a33" />
-          <circle cx="35.5" cy="45.5" r="1.3" fill="#fffaf0" />
-          <circle cx="67.5" cy="45.5" r="1.3" fill="#fffaf0" />
-        </g>
-      )}
-      {/* beak */}
-      {mood === "surprised" ? (
-        <ellipse cx="50" cy="60" rx="5" ry="6.5" fill="#f6b73c" />
-      ) : (
-        <polygon points="42,55 58,55 50,65" fill="#f6b73c" />
-      )}
-    </svg>
+      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain" }} />
   );
 }
 

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 import {
   FOUL_TAUNTS,
   MAX_FOULS,
@@ -47,8 +48,10 @@ const RANK_COLOR: Record<Rank, string> = {
 
 
 /**
- * あおまる — the blue bird whose facing is the game.
- * view "back": waiting (no face). "half": feint tease. "front": signal/judge.
+ * あおまる基準v2 PNG — 向きがゲームの核。
+ * back: 正面PNGの顔・腹を体色の楕円で覆い「顔が見えない後ろ向き」を維持。
+ * half: side（横向き）。front: signal→surprised / laugh・proud→smile /
+ * smug→smug / dizzy・reverse→worried。flap は全体の hop で代替。
  */
 function AoMaru({
   view,
@@ -63,185 +66,28 @@ function AoMaru({
   flap?: boolean;
   className?: string;
 }) {
-  const ink = "#2b2620";
-  const clipId = useId().replace(/[^a-zA-Z0-9]/g, "");
-  // Flat shade + highlight clipped to the body: volume without gradients.
-  const shading = (
-    <>
-      <defs>
-        <clipPath id={clipId}>
-          <circle cx="100" cy="106" r="74" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clipId})`}>
-        <ellipse cx="152" cy="156" rx="72" ry="66" fill="#2a729f" opacity="0.5" />
-        <ellipse cx="64" cy="56" rx="40" ry="24" fill="#fff0cf" opacity="0.38" transform="rotate(-24 64 56)" />
-        <path d="M34 138 Q52 152 74 154" stroke="#2a729f" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.55" />
-        <path d="M126 154 Q148 152 166 138" stroke="#2a729f" strokeWidth="5" fill="none" strokeLinecap="round" opacity="0.55" />
-      </g>
-    </>
-  );
-  const crest = (
-    <>
-      <ellipse cx="86" cy="26" rx="10" ry="20" fill="#2a729f" transform="rotate(-18 86 26)" />
-      <ellipse cx="112" cy="24" rx="10" ry="21" fill="#3f9fd8" transform="rotate(14 112 24)" />
-    </>
-  );
-  const feet = (
-    <>
-      <path d="M78 180 L70 188 M78 180 L86 188" stroke="#2b2620" strokeWidth="5" strokeLinecap="round" />
-      <path d="M122 180 L114 188 M122 180 L130 188" stroke="#2b2620" strokeWidth="5" strokeLinecap="round" />
-    </>
-  );
-  const sweatDrop = sweat && (
-    <path d="M168 52 Q178 68 168 76 Q158 68 168 52" fill="#3f9fd8" opacity="0.55" />
-  );
-
-  if (view === "back") {
-    return (
-      <svg viewBox="0 0 200 190" className={className} role="img" aria-label="後ろ向きのあおまる">
-        {crest}
-        <ellipse cx="30" cy="122" rx="16" ry="34" fill="#2a729f" transform="rotate(18 30 122)" />
-        <ellipse cx="170" cy="122" rx="16" ry="34" fill="#2a729f" transform="rotate(-18 170 122)" />
-        <circle cx="100" cy="106" r="74" fill="#3f9fd8" />
-        {shading}
-        {/* back-of-head feather swirl */}
-        <path d="M78 78 Q100 62 122 78" stroke="#2a729f" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <path d="M84 98 Q100 86 116 98" stroke="#2a729f" strokeWidth="6" fill="none" strokeLinecap="round" />
-        {/* tail feathers, wagging while waiting */}
-        <g className="tail-wag">
-          <ellipse cx="82" cy="162" rx="11" ry="22" fill="#2a729f" transform="rotate(24 82 162)" />
-          <ellipse cx="100" cy="166" rx="11" ry="24" fill="#2a729f" />
-          <ellipse cx="118" cy="162" rx="11" ry="22" fill="#2a729f" transform="rotate(-24 118 162)" />
-          <path d="M100 148 L100 182" stroke="#3f9fd8" strokeWidth="4" strokeLinecap="round" />
-        </g>
-        {sweatDrop}
-        {feet}
-      </svg>
-    );
-  }
-
-  if (view === "half") {
-    // Half-turned: one eye glancing back, beak at the edge.
-    return (
-      <svg viewBox="0 0 200 190" className={className} role="img" aria-label="ちらっと振り向くあおまる">
-        {crest}
-        <ellipse cx="30" cy="122" rx="16" ry="34" fill="#2a729f" transform="rotate(18 30 122)" />
-        <ellipse cx="170" cy="122" rx="16" ry="34" fill="#2a729f" transform="rotate(-18 170 122)" />
-        <circle cx="100" cy="106" r="74" fill="#3f9fd8" />
-        {shading}
-        <ellipse cx="128" cy="146" rx="34" ry="30" fill="#fffaf0" />
-        <path d="M70 82 Q88 70 104 80" stroke="#2a729f" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <circle cx="136" cy="96" r="13" fill="#fff" />
-        <circle cx="130" cy="96" r="6" fill={ink} />
-        <circle cx="132" cy="92" r="2.5" fill="#fff" />
-        <polygon points="152,108 182,118 152,132" fill="#f6b73c" />
-        {sweatDrop}
-        {feet}
-      </svg>
-    );
-  }
-
-  const eyes = (() => {
-    switch (mood) {
-      case "signal":
-        return (
-          <>
-            <circle cx="72" cy="94" r="15" fill="#fff" />
-            <circle cx="128" cy="94" r="15" fill="#fff" />
-            <circle cx="72" cy="94" r="6.5" fill={ink} />
-            <circle cx="128" cy="94" r="6.5" fill={ink} />
-            <path d="M54 70 Q72 60 90 70" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round" />
-            <path d="M110 70 Q128 60 146 70" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round" />
-          </>
-        );
-      case "laugh":
-        return (
-          <>
-            <path d="M56 86 L84 96 L56 106" stroke={ink} strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M144 86 L116 96 L144 106" stroke={ink} strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        );
-      case "smug":
-        return (
-          <>
-            <path d="M56 92 L88 92" stroke={ink} strokeWidth="6" strokeLinecap="round" />
-            <path d="M112 92 L144 92" stroke={ink} strokeWidth="6" strokeLinecap="round" />
-            <circle cx="80" cy="100" r="5" fill={ink} />
-            <circle cx="136" cy="100" r="5" fill={ink} />
-          </>
-        );
-      case "dizzy":
-        return (
-          <>
-            <path d="M60 84 L84 108 M84 84 L60 108" stroke={ink} strokeWidth="7" strokeLinecap="round" />
-            <path d="M116 84 L140 108 M140 84 L116 108" stroke={ink} strokeWidth="7" strokeLinecap="round" />
-          </>
-        );
-      case "reverse":
-        return (
-          <>
-            <circle cx="72" cy="96" r="11" fill="#fff" />
-            <circle cx="128" cy="96" r="11" fill="#fff" />
-            <circle cx="66" cy="96" r="5.5" fill={ink} />
-            <circle cx="122" cy="96" r="5.5" fill={ink} />
-            <path d="M56 78 L88 84" stroke={ink} strokeWidth="6" strokeLinecap="round" />
-            <path d="M144 78 L112 84" stroke={ink} strokeWidth="6" strokeLinecap="round" />
-          </>
-        );
-      default: // proud: happy arcs
-        return (
-          <>
-            <path d="M56 100 Q72 84 88 100" stroke={ink} strokeWidth="7" fill="none" strokeLinecap="round" />
-            <path d="M112 100 Q128 84 144 100" stroke={ink} strokeWidth="7" fill="none" strokeLinecap="round" />
-          </>
-        );
-    }
-  })();
-
-  const beak = (() => {
-    if (mood === "signal" || mood === "laugh") {
-      return (
-        <>
-          <ellipse cx="100" cy="122" rx="17" ry="14" fill="#2b2620" />
-          <path d="M80 112 Q100 102 120 112 Q100 120 80 112" fill="#f6b73c" />
-          <ellipse cx="100" cy="128" rx="9" ry="5" fill="#f6b73c" />
-        </>
-      );
-    }
-    if (mood === "smug") {
-      return <path d="M82 114 Q104 130 122 110 Q104 118 82 114" fill="#f6b73c" />;
-    }
-    if (mood === "reverse") {
-      return <path d="M84 122 Q100 112 116 122" stroke="#f6b73c" strokeWidth="6" fill="none" strokeLinecap="round" />;
-    }
-    return <polygon points="82,110 118,110 100,134" fill="#f6b73c" />;
-  })();
-
-  const wingsUp = mood === "signal" || mood === "laugh" || mood === "proud";
+  const src =
+    view === "half" ? AOMARU.side
+    : view === "back" ? AOMARU.normal
+    : mood === "signal" ? AOMARU.surprised
+    : mood === "smug" ? AOMARU.smug
+    : mood === "dizzy" || mood === "reverse" ? AOMARU.worried
+    : AOMARU.smile;
+  const label = view === "back" ? "後ろ向きのあおまる" : view === "half" ? "ちらっと振り向くあおまる" : "あおまる";
   return (
-    <svg viewBox="0 0 200 190" className={className} role="img" aria-label="あおまる">
-      {crest}
-      <g className={flap ? "wing-flap-l" : undefined}>
-        <ellipse
-          cx="30" cy={wingsUp ? 88 : 122} rx="16" ry="34" fill="#2a729f"
-          transform={`rotate(${wingsUp ? -38 : 18} 30 ${wingsUp ? 88 : 122})`}
-        />
-      </g>
-      <g className={flap ? "wing-flap-r" : undefined}>
-        <ellipse
-          cx="170" cy={wingsUp ? 88 : 122} rx="16" ry="34" fill="#2a729f"
-          transform={`rotate(${wingsUp ? 38 : -18} 170 ${wingsUp ? 88 : 122})`}
-        />
-      </g>
-      <circle cx="100" cy="106" r="74" fill="#3f9fd8" />
-      {shading}
-      <ellipse cx="100" cy="146" rx="42" ry="32" fill="#fffaf0" />
-      {eyes}
-      {beak}
-      {sweatDrop}
-      {feet}
-    </svg>
+    <span className={`relative block ${flap ? "bird-hop" : ""} ${className}`}>
+      <img src={src} alt={label} draggable={false}
+        className="block h-auto w-full" style={{ maxWidth: "100%", objectFit: "contain" }} />
+      {view === "back" && (
+        <span aria-hidden="true" className="pointer-events-none absolute rounded-[50%]"
+          style={{ left: "19%", right: "19%", top: "29%", bottom: "6%", background: "#3f9fd8" }} />
+      )}
+      {sweat && (
+        <svg viewBox="0 0 20 28" aria-hidden="true" className="pointer-events-none absolute right-[4%] top-[8%] w-[10%]">
+          <path d="M10 1 Q19 14 10 22 Q1 14 10 1" fill="#3f9fd8" opacity="0.65" />
+        </svg>
+      )}
+    </span>
   );
 }
 

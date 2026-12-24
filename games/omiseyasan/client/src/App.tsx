@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 
 /*
  * 型紙（見た目の基準）
@@ -210,133 +211,32 @@ type Mood = "smile" | "flat" | "worried" | "happy" | "angry";
  * with swapped parts — belly tint, feather colour, scarf colour, accessory
  * (feather / bow / cap / headband). The clerk adds apron + headband.
  */
-const BirdFigure = memo(function BirdFigure({ belly, crest, body, style, mood, clerk = false, serving = false, width = 76 }: {
+/**
+ * あおまる基準v2 PNG。客・店員とも同じ顔に統一し、衣装は1点まで:
+ * 店員=hat（帽子）／客=首元のマフラー色帯（body色）。
+ * 表情: smile→normal / flat→smug / worried→surprised / happy→smile / angry→worried。
+ * 店員は役割識別を優先して hat 固定（喜びは serving の動きと文脈で伝える）。
+ */
+const BirdFigure = memo(function BirdFigure({ body, mood, clerk = false, serving = false, width = 76 }: {
   belly: string; crest: string; body: string; style: number; mood: Mood;
   clerk?: boolean; serving?: boolean; width?: number;
 }) {
-  const outline = { stroke: INK, strokeWidth: 3.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  const src = clerk ? AOMARU.hat
+    : mood === "happy" ? AOMARU.smile
+    : mood === "worried" ? AOMARU.surprised
+    : mood === "flat" ? AOMARU.smug
+    : mood === "angry" ? AOMARU.worried
+    : AOMARU.normal;
   return (
-    <svg width={width} height={width * 92 / 80} viewBox="0 0 80 92" aria-hidden="true">
-      {/* ground shadow */}
-      <ellipse cx="41" cy="87" rx="20" ry="3.6" fill={INK} opacity="0.16" />
-      {/* tail feathers */}
-      <path d="M17 64 q-12 0 -15 9 q9 3 16 -3 Z" fill="#2f7fb8" {...outline} />
-      <path d="M19 56 q-11 -3 -16 4 q8 5 15 1 Z" fill="#f4b41a" {...outline} />
-      {/* feet */}
-      <path d="M30 82 q-4 4 -8 3 q3 -4 6 -5 M34 82 q0 5 -4 6 q-1 -4 1 -6" fill="#eda51f" {...outline} strokeWidth={2.6} />
-      <path d="M48 82 q4 4 8 3 q-3 -4 -6 -5 M44 82 q0 5 4 6 q1 -4 -1 -6" fill="#eda51f" {...outline} strokeWidth={2.6} />
-      {/* round yellow body (the baseline) */}
-      <ellipse cx="41" cy="53" rx="27" ry="30" fill="#3f9fd8" {...outline} />
-      {/* shadow side + top light */}
-      <path d="M62 34 a27 30 0 0 1 -4 42 q10 -20 4 -42 Z" fill="#2f7fb8" opacity="0.55" />
-      <ellipse cx="29" cy="34" rx="9" ry="6" fill="#bfe0f2" opacity="0.8" transform="rotate(-24 29 34)" />
-      {/* belly */}
-      <ellipse cx="44" cy="64" rx="15.5" ry="17" fill={belly} />
-      <path d="M31 54 a15.5 17 0 0 1 26 0" fill="none" stroke="#2f7fb8" strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
-      {clerk ? (
-        <>
-          {/* apron */}
-          <path d="M27 50 h30 l3.4 28 q-18 6 -36.8 0 Z" fill="#ffffff" {...outline} strokeWidth={2.8} />
-          <path d="M27 50 q15 8 30 0" fill="none" stroke="#1c6b52" strokeWidth="4" strokeLinecap="round" />
-          <rect x="36" y="64" width="13" height="10" rx="2.4" fill="#dcefe2" stroke="#1c6b52" strokeWidth="2.2" />
-          <path d="M39.5 69 h6" stroke="#1c6b52" strokeWidth="2.2" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          {/* scarf in the customer's colour */}
-          <path d="M23 51 q18 10 36 0 l-2.6 7.4 q-15.4 7.4 -30.8 0 Z" fill={body} {...outline} strokeWidth={2.8} />
-          <path d="M53 57 l6.4 10.4 l-8.4 2.2 l-3.2 -9.4 Z" fill={body} {...outline} strokeWidth={2.6} />
-        </>
+    <span className={`relative inline-block shrink-0 ${serving ? "om-wing-wave" : ""}`}
+      style={{ width, maxWidth: "100%" }} aria-hidden="true">
+      <img src={src} alt="" draggable={false} className="block h-auto w-full"
+        style={{ maxWidth: "100%", objectFit: "contain" }} />
+      {!clerk && (
+        <span className="pointer-events-none absolute left-[24%] right-[24%] top-[57%] h-[9%] rounded-full"
+          style={{ background: body, boxShadow: "inset 0 0 0 2px rgba(2,31,103,0.35)" }} />
       )}
-      {/* wing — waves when the clerk serves */}
-      <g className={`om-wing ${serving ? "om-wing-wave" : ""}`}>
-        <path d="M19 50 q-8 16 4 27 q8 -4 8.6 -15 q.6 -11 -12.6 -12 Z" fill="#2f7fb8" {...outline} />
-        <path d="M21 58 q4 6 3 12 M26 56 q3.4 5 2.6 10" fill="none" stroke="#b96f24" strokeWidth="2.2" strokeLinecap="round" />
-      </g>
-      {/* single head feather (always present) */}
-      <path d="M40 24 q-3 -14 8 -20 q4 11 -3 19 q-3 3 -5 1 Z" fill={crest} {...outline} strokeWidth={2.8} />
-      <path d="M42 22 q2 -8 5 -14" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-      {/* accessory parts */}
-      {style === 1 && !clerk && (
-        <g {...outline} strokeWidth={2.6}>
-          <path d="M52 16 l11 -6 q2 7 -3 11 Z" fill="#e4572e" />
-          <path d="M52 16 l-4 -11 q8 -1 10 6 Z" fill="#e4572e" />
-          <circle cx="52" cy="16" r="3.6" fill="#b23c14" />
-        </g>
-      )}
-      {style === 2 && !clerk && (
-        <g>
-          <path d="M17 32 a26 22 0 0 1 48 -6 l1 5 q-24 -8 -48 5 Z" fill={body} {...outline} strokeWidth={2.8} />
-          <path d="M60 27 q13 -2 16 4 q-9 4 -17 1 Z" fill={body} {...outline} strokeWidth={2.8} />
-        </g>
-      )}
-      {style === 3 && !clerk && (
-        <path d="M16 36 a27 26 0 0 1 50 -8 l1.4 6.4 a30 24 0 0 0 -50 8 Z" fill={body} {...outline} strokeWidth={2.8} />
-      )}
-      {clerk && (
-        <g>
-          <path d="M15 37 a27 26 0 0 1 52 -9 l1.4 6.6 a30 24 0 0 0 -52 9 Z" fill="#e4572e" {...outline} strokeWidth={2.8} />
-          <circle cx="66" cy="27" r="4.4" fill="#e4572e" {...outline} strokeWidth={2.6} />
-          <path d="M68 31 q7 3 6 11 q-6 -1 -8 -7 Z" fill="#b23c14" {...outline} strokeWidth={2.6} />
-        </g>
-      )}
-      {/* cheeks */}
-      <circle cx="24" cy="47" r="4.6" fill="#f2a0a0" opacity={mood === "happy" ? 0.95 : 0.65} />
-      <circle cx="58" cy="47" r="4.6" fill="#f2a0a0" opacity={mood === "happy" ? 0.95 : 0.65} />
-      {/* eyes + brows per expression */}
-      {mood === "happy" ? (
-        <path d="M27 40 q4.5 -5.5 9 0 M47 40 q4.5 -5.5 9 0" fill="none" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
-      ) : mood === "worried" ? (
-        <>
-          <circle cx="32" cy="39" r="5.6" fill="#ffffff" {...outline} strokeWidth={2.6} />
-          <circle cx="51" cy="39" r="5.6" fill="#ffffff" {...outline} strokeWidth={2.6} />
-          <circle cx="32" cy="40" r="2.2" fill={INK} />
-          <circle cx="51" cy="40" r="2.2" fill={INK} />
-          <path d="M26 30 q6 -4 11 -1 M46 29 q5 -3 11 1" fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />
-        </>
-      ) : mood === "flat" ? (
-        <>
-          <ellipse cx="32" cy="40" rx="3" ry="3.6" fill={INK} />
-          <ellipse cx="51" cy="40" rx="3" ry="3.6" fill={INK} />
-          <circle cx="33" cy="38.6" r="1" fill="#ffffff" />
-          <circle cx="52" cy="38.6" r="1" fill="#ffffff" />
-          <path d="M26 34.5 h11 M46 34.5 h11" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-          <path d="M26 36.4 q6 2.4 12 0 M45 36.4 q6 2.4 12 0" fill="none" stroke="#2f7fb8" strokeWidth="2.6" strokeLinecap="round" />
-        </>
-      ) : mood === "angry" ? (
-        <>
-          <path d="M26 35 l11 4.4 M57 35 l-11 4.4" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
-          <path d="M28 43 q4 -3 8 0 M47 43 q4 -3 8 0" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
-          <path d="M62 30 v7 M58.5 33.5 h7" stroke="#e4572e" strokeWidth="3" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <ellipse cx="32" cy="39" rx="3.2" ry="4.4" fill={INK} />
-          <ellipse cx="51" cy="39" rx="3.2" ry="4.4" fill={INK} />
-          <circle cx="33.2" cy="37.4" r="1.2" fill="#ffffff" />
-          <circle cx="52.2" cy="37.4" r="1.2" fill="#ffffff" />
-        </>
-      )}
-      {/* short beak per expression */}
-      {mood === "happy" ? (
-        <g {...outline} strokeWidth={2.6}>
-          <path d="M34 44 h15 l-7.5 7 Z" fill="#f6b73c" />
-          <path d="M36 52.4 h11 l-5.5 5.4 Z" fill="#eda51f" />
-          <ellipse cx="41.5" cy="52" rx="3.4" ry="1.8" fill="#c22e3e" stroke="none" />
-        </g>
-      ) : mood === "worried" ? (
-        <ellipse cx="41.5" cy="49" rx="3.6" ry="4.4" fill="#8a4f16" {...outline} strokeWidth={2.6} />
-      ) : mood === "angry" ? (
-        <path d="M34 50 h15 l-7.5 -5.4 Z" fill="#f6b73c" {...outline} strokeWidth={2.6} />
-      ) : mood === "flat" ? (
-        <path d="M35 46 h13 l-6.5 5.4 Z" fill="#f6b73c" {...outline} strokeWidth={2.6} />
-      ) : (
-        <path d="M34 44.6 h15 l-7.5 7 Z" fill="#f6b73c" {...outline} strokeWidth={2.6} />
-      )}
-      {mood === "worried" && (
-        <path d="M64 38 q5 7.4 0 11 q-5 -3.6 0 -11" fill="#79b5d9" {...outline} strokeWidth={2.4} />
-      )}
-    </svg>
+    </span>
   );
 });
 

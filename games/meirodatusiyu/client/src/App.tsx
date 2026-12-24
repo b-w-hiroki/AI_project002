@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { AOMARU } from "./aomaru";
 
 /* ================= 迷路ロジック ================= */
 
@@ -210,53 +211,11 @@ const hash01 = (n: number) => {
   return x - Math.floor(x);
 };
 
-/* 主人公の鳥。基準の1枚から部品組み替え:
-   黄色い丸い体 / 短いくちばし / 頭に1枚の羽 / 太い輪郭線。
-   表情は目・眉・くちばしの部品だけを差し替える */
+/* 主人公のあおまる基準v2 PNG:
+   normal/focus→side（横向き・進行方向へ反転）/ joy→smile /
+   surprise→surprised / frustration→worried。動きは全体の
+   bird-motion（idle/run/celebrate）で維持する。 */
 type Expression = "normal" | "focus" | "joy" | "surprise" | "frustration";
-
-function BirdFace({ expression, pupilX, pupilY }: { expression: Expression; pupilX: number; pupilY: number }) {
-  if (expression === "joy") {
-    return (
-      <>
-        <path d="M54 50 Q64 39 74 50" fill="none" stroke={INK} strokeWidth="5.5" strokeLinecap="round" />
-        <path d="M73 54 L93 60 L74 69 Q69 61 73 54 Z" fill={ORANGE} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-      </>
-    );
-  }
-  if (expression === "surprise") {
-    return (
-      <>
-        <path d="M54 31 Q64 25 74 31" fill="none" stroke={INK} strokeWidth="4.2" strokeLinecap="round" />
-        <circle cx="64" cy="45" r="11.5" fill={CREAM} stroke={INK} strokeWidth="3.6" />
-        <circle cx={64 + pupilX * 0.5} cy={45 + pupilY * 0.5} r="3.2" fill={INK} />
-        <ellipse cx="83" cy="63" rx="6.5" ry="8.5" fill={ORANGE} stroke={INK} strokeWidth="3.4" />
-      </>
-    );
-  }
-  if (expression === "frustration") {
-    return (
-      <>
-        <path d="M53 36 L75 44" stroke={INK} strokeWidth="4.6" strokeLinecap="round" />
-        <path d="M56 47 L68 53 L56 59" fill="none" stroke={INK} strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M73 62 L92 66 L74 72 Q70 67 73 62 Z" fill={ORANGE} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-      </>
-    );
-  }
-  return (
-    <>
-      {expression === "focus" && (
-        <path d="M53 35 L75 42" stroke={INK} strokeWidth="4.6" strokeLinecap="round" />
-      )}
-      <g className="eye">
-        <circle cx="64" cy="46" r="9.5" fill={CREAM} stroke={INK} strokeWidth="3.4" />
-        <circle cx={64 + pupilX} cy={46 + pupilY} r="4.8" fill={INK} />
-        <circle cx={65.8 + pupilX} cy={44.2 + pupilY} r="1.7" fill={CREAM} />
-      </g>
-      <path d="M74 52 L93 59 L74 67 Q70 59 74 52 Z" fill={ORANGE} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-    </>
-  );
-}
 
 function Bird({ facing, bumpKey, state, expression = "normal", landKey = 0 }: {
   facing: Dir; bumpKey: number; state: "idle" | "run" | "celebrate";
@@ -264,36 +223,18 @@ function Bird({ facing, bumpKey, state, expression = "normal", landKey = 0 }: {
 }) {
   const flip = facing === "left" ? -1 : 1;
   const tilt = facing === "up" ? -10 : facing === "down" ? 10 : 5;
-  const pupilX = facing === "left" || facing === "right" ? 2.6 : 0;
-  const pupilY = facing === "up" ? -2.4 : facing === "down" ? 2.4 : 0;
+  const src =
+    expression === "joy" ? AOMARU.smile
+    : expression === "surprise" ? AOMARU.surprised
+    : expression === "frustration" ? AOMARU.worried
+    : AOMARU.side;
   return (
     <div key={bumpKey} className={`relative h-full w-full ${bumpKey > 0 ? "bump-shake" : ""}`}>
       <div key={landKey} className={`h-full w-full ${landKey > 0 ? "land-squash" : ""}`}>
         <div className={`bird-motion bird-${state} h-full w-full`}>
-          <svg viewBox="0 0 100 100" className="bird-svg h-full w-full" aria-hidden="true"
-            style={{ transform: `scaleX(${flip}) rotate(${tilt}deg)`, transition: "transform 140ms ease" }}>
-            <ellipse className="bird-shadow" cx="50" cy="96" rx="25" ry="4.2" fill={INK} opacity="0.2" />
-            {/* 尾羽 */}
-            <path className="tail" d="M18 58 L3 47 L10 63 L1 70 L16 76 Z" fill={ORANGE} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-            {/* 足 */}
-            <g className="leg-a">
-              <line x1="42" y1="84" x2="42" y2="93" stroke={ORANGE} strokeWidth="4.6" strokeLinecap="round" />
-              <ellipse cx="46" cy="95" rx="7.5" ry="3.2" fill={ORANGE} stroke={INK} strokeWidth="2.6" />
-            </g>
-            <g className="leg-b">
-              <line x1="59" y1="84" x2="59" y2="93" stroke={ORANGE} strokeWidth="4.6" strokeLinecap="round" />
-              <ellipse cx="63" cy="95" rx="7.5" ry="3.2" fill={ORANGE} stroke={INK} strokeWidth="2.6" />
-            </g>
-            {/* 体: 黄色い丸 */}
-            <ellipse cx="49" cy="57" rx="36" ry="34" fill={LEAF} stroke={INK} strokeWidth="4.6" />
-            <ellipse cx="57" cy="70" rx="19" ry="16" fill={CREAM} />
-            {/* 翼 */}
-            <path className="wing" d="M38 52 Q22 58 27 74 Q41 76 46 62 Q45 50 38 52 Z" fill={YELLOW} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-            {/* 頭の羽は1枚 */}
-            <path d="M47 26 Q42 5 27 1 Q50 -3 57 19 Q53 28 47 26 Z" fill={LEAF} stroke={INK} strokeWidth="3.6" strokeLinejoin="round" />
-            <circle cx="53" cy="62" r="6" fill={ORANGE} opacity="0.55" />
-            <BirdFace expression={expression} pupilX={pupilX} pupilY={pupilY} />
-          </svg>
+          <img src={src} alt="" aria-hidden="true" draggable={false}
+            className="bird-svg block h-full w-full"
+            style={{ maxWidth: "100%", objectFit: "contain", transform: `scaleX(${flip}) rotate(${tilt}deg)`, transition: "transform 140ms ease" }} />
         </div>
       </div>
     </div>
