@@ -713,10 +713,35 @@ test("first battle reaches special and retry through player actions", async ({ p
   await checkFrame(page, "first-play-special-ready");
   await tapVisibleText(page, "奥義");
   await expect.poll(async () => (await visibleCopy(page)).some(value => value.includes("奥義 0%")) || await phase(page) === "result").toBe(true);
-  for (let attempt = 0; attempt < 3 && await phase(page) === "battle"; attempt++) {
-    await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "accepting"))).toBe(true);
+  // A finishing blow has a delayed result transition. Ougi also schedules
+  // accepting=true at 380 ms, before the terminal transition at 400 ms.
+  // Observe phase, HP, readiness and beat together; do not wait for another
+  // input after a lethal blow, or issue an extra input in that terminal window.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const readAdvance = () => page.evaluate(() => {
+      const scene = window.__qaGame.scene.getScene("GameScene");
+      const battle = Reflect.get(scene, "battle") as { playerHp: number; enemyHp: number };
+      return {
+        phase: Reflect.get(scene, "phase") as string,
+        ready: Reflect.get(scene, "accepting") === true
+          && battle.playerHp > 0 && battle.enemyHp > 0
+          && !scene.cameras.main.flashEffect.isRunning
+          && !scene.cameras.main.shakeEffect.isRunning,
+        beat: Number(Reflect.get(scene, "beat")),
+      };
+    });
+    let observed = await readAdvance();
+    await expect.poll(async () => {
+      observed = await readAdvance();
+      return observed.phase === "result" || (observed.phase === "battle" && observed.ready);
+    }).toBe(true);
+    if (observed.phase === "result") break;
+    const beforeBeat = observed.beat;
     await tapVisibleText(page, counterFor((await readBattleTell(page)).text));
-    await page.waitForTimeout(500);
+    await expect.poll(async () => {
+      const next = await readAdvance();
+      return next.phase === "result" || (next.phase === "battle" && next.beat > beforeBeat);
+    }).toBe(true);
   }
   await expect.poll(() => phase(page)).toBe("result");
   await expect.poll(() => visibleCopy(page)).toContain("相手のHPを0にした");

@@ -1,0 +1,24 @@
+{
+  "summary": "PR #477: result transition and input readiness regression",
+  "validation": [
+    "Exact source: Ougi sets accepting after 380 ms, terminal transition at 400 ms; accepted non-lethal moves increase beat, and result sets accepting=false. Source timing establishes a possible race, not the precise remote execution trace.",
+    "Exact candidate predicate eight synthetic states: 8/8 including terminal HP zero while accepting=true and result accepting=false.",
+    "Windows Chrome 6/6 and WebKit 6/6 first win/retry and loss/retry tests, 2 workers, three repeats, no retry. lint/typecheck, unit 62/62 and build pass.",
+    "Full exact candidate Fist browser E2E: Windows Chrome 51/51 (55.9 s), WebKit 51/51 (56.6 s), 2 workers and zero retries; generated screenshots not staged."
+  ],
+  "limitations": [
+    "Exact prior GitHub WebKit failure retained. No physical device, external portal or publishing. Full formal CI must pass on the latest head and base. Separate Color Match baseline timeout remains unresolved; no unrelated test change or limit relaxation."
+  ],
+  "areas": {
+    "fist-legend": {
+      "design": {
+        "reason": "Synchronizes test observations for phase, HP, readiness, camera effects and beat. Keeps 45-second test limit, existing input and result assertions, rejects accepting during a lethal-blow window.",
+        "status": "unchanged"
+      },
+      "spec": {
+        "reason": "Test-only change: real inputs, victory reason, retry and persisted reward conditions are retained. No game rules, HP, timers, UI or save code change.",
+        "status": "unchanged"
+      }
+    }
+  }
+}
