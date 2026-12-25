@@ -56,6 +56,7 @@
   <div class="actions">
     <button class="primary" id="exportBtn" type="button">記録をMarkdownで出す</button>
     <button id="copyBtn" type="button">コピー</button>
+    <button id="downloadBtn" type="button">.mdで保存</button>
     <button id="resetBtn" type="button">全部消す</button>
   </div>
   <p id="storageStatus" role="status" aria-live="polite" style="color:#a33"></p>
@@ -159,12 +160,14 @@ function verdict(){
   $("verdictBig").textContent=big;$("verdictSub").textContent=sub;
   return big.replace("結論：","");
 }
-function markdown(){
+function today(){
   const now=new Date();
-  const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  return [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+}
+function markdown(){
   const lines=["# 公開前チェック記録","",
     "- 対象ゲーム名："+(state.game||"（未記入）"),
-    "- 日付："+today,
+    "- 日付："+today(),
     "- 判定者："+(state.judge||"（未記入）"),""];
   for(const sec of SECTIONS){
     lines.push("## "+sec.title,"");
@@ -184,6 +187,19 @@ $("copyBtn").onclick=async()=>{const o=$("out");o.value=markdown();o.style.displ
   try{await navigator.clipboard.writeText(o.value);$("copyBtn").textContent="コピー済み";}
   catch(e){o.select();document.execCommand("copy");$("copyBtn").textContent="コピー済み";}
   setTimeout(()=>$("copyBtn").textContent="コピー",1500);};
+function downloadName(){
+  const base=(state.game||"").trim().replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"-").slice(0,60)||"game-release-check";
+  return base+"-"+today()+".md";
+}
+$("downloadBtn").onclick=()=>{
+  const text=markdown();const o=$("out");o.value=text;o.style.display="block";
+  const url=URL.createObjectURL(new Blob([text],{type:"text/markdown;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=downloadName();
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),0);
+  $("downloadBtn").textContent="保存しました";
+  setTimeout(()=>$("downloadBtn").textContent=".mdで保存",1500);
+};
 $("resetBtn").onclick=()=>{if(confirm("入力を全部消しますか？")){state={items:{}};save();$("out").style.display="none";render();}};
 render();
 </script>
