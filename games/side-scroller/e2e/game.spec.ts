@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import type Phaser from "phaser";
-import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewport";
+import { expectResponsiveCanvas } from "./viewport-diagnostic";
 
 declare global { interface Window { __qaGame: Phaser.Game } }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type Phaser from "phaser";
-import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewport";
+import { RESPONSIVE_VIEWPORTS } from "../../shared/mobile/e2eViewport";
 
 declare global { interface Window { __qaGame: Phaser.Game } }
 
@@ -37,8 +37,63 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }) => { expect(errors.get(page)).toEqual([]); });
 
+type FistCanvasSnapshot = {
+  count: number;
+  box: { x: number; y: number; width: number; height: number } | null;
+  intrinsic: { width: number; height: number; cssWidth: string; cssHeight: string; inlineStyle: string | null } | null;
+};
+
+function fistCanvasFits(snapshot: FistCanvasSnapshot, viewport: { width: number; height: number }): boolean {
+  const { count, box, intrinsic } = snapshot;
+  return count === 1 && !!box && !!intrinsic && box.width > 0 && box.height > 0
+    && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1
+    && box.y + box.height <= viewport.height + 1
+    && Math.abs(box.width / box.height - intrinsic.width / intrinsic.height) < 0.02;
+}
+
+async function expectFistResponsiveCanvas(page: Page): Promise<void> {
+  // Same 18 consecutive viewports, attempt limit, 100ms interval and tolerances.
+  // Capture DOM bounds and backing dimensions atomically, avoiding a detached
+  // locator wait or a mixed-frame measurement between two browser round trips.
+  for (const viewport of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    let valid = false;
+    let diagnostic: FistCanvasSnapshot | undefined;
+    for (let attempt = 0; attempt < 20 && !valid; attempt += 1) {
+      diagnostic = await page.evaluate(() => {
+        const canvases = document.querySelectorAll("canvas");
+        const canvas = canvases.length === 1 ? canvases[0]! : null;
+        if (!canvas) return { count: canvases.length, box: null, intrinsic: null };
+        const rect = canvas.getBoundingClientRect();
+        const style = getComputedStyle(canvas);
+        return {
+          count: canvases.length,
+          box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          intrinsic: { width: canvas.width, height: canvas.height, cssWidth: style.width, cssHeight: style.height, inlineStyle: canvas.getAttribute("style") },
+        };
+      });
+      valid = fistCanvasFits(diagnostic, viewport);
+      if (!valid) await page.waitForTimeout(100);
+    }
+    if (!valid) throw new Error("canvas did not fit " + viewport.width + "x" + viewport.height + " without stretching: " + JSON.stringify(diagnostic));
+  }
+}
+
+test("atomic canvas snapshot rejects missing duplicate stretched or out-of-bounds canvas", () => {
+  const viewport = { width: 800, height: 600 };
+  const valid: FistCanvasSnapshot = {
+    count: 1, box: { x: 0, y: 0, width: 800, height: 600 },
+    intrinsic: { width: 800, height: 600, cssWidth: "800px", cssHeight: "600px", inlineStyle: null },
+  };
+  expect(fistCanvasFits(valid, viewport)).toBe(true);
+  expect(fistCanvasFits({ count: 0, box: null, intrinsic: null }, viewport)).toBe(false);
+  expect(fistCanvasFits({ ...valid, count: 2 }, viewport)).toBe(false);
+  expect(fistCanvasFits({ ...valid, box: { ...valid.box!, width: 700 } }, viewport)).toBe(false);
+  expect(fistCanvasFits({ ...valid, box: { ...valid.box!, x: 10 } }, viewport)).toBe(false);
+});
+
 test("representative phone and tablet sizes preserve the canvas", async ({ page }) => {
-  await expectResponsiveCanvas(page);
+  await expectFistResponsiveCanvas(page);
 });
 
 test("portrait phone uses the available viewport height", async ({ page }) => {
@@ -97,6 +152,44 @@ test("short portrait separates opponent guidance and keeps primary actions touch
   expect(layout.gacha.bottom).toBeLessThanOrEqual(layout.logicalHeight - 16);
   await checkFrame(page, "short-portrait-title-flow");
 });
+
+function readCompactBattleLayout(page: Page) {
+  return page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("GameScene");
+    const find = (nodes: Phaser.GameObjects.GameObject[], name: string): Phaser.GameObjects.GameObject | null => {
+      for (const node of nodes) {
+        if (node.name === name) return node;
+        if (node.type === "Container") {
+          const nested = find((node as Phaser.GameObjects.Container).list, name);
+          if (nested) return nested;
+        }
+      }
+      return null;
+    };
+    const kick = find(scene.children.list, "mobile-move-kick") as Phaser.GameObjects.Container;
+    const ougi = find(scene.children.list, "mobile-ougi-landscape") as Phaser.GameObjects.Container;
+    const ring = find(scene.children.list, "mobile-counter-ring") as Phaser.GameObjects.Graphics;
+    const readyRing = find(scene.children.list, "mobile-ougi-ready-ring") as Phaser.GameObjects.Graphics;
+    const hit = kick.list.find(node => node.type === "Zone") as Phaser.GameObjects.Zone;
+    const ougiHit = ougi.list.find(node => node.type === "Zone") as Phaser.GameObjects.Zone;
+    return {
+      ringVisible: ring.visible,
+      readyRingVisible: readyRing.visible,
+      readyRingX: readyRing.x,
+      readyRingY: readyRing.y,
+      ringX: ring.x,
+      kickX: kick.x,
+      hitHeight: hit.input?.hitArea.height as number,
+      hitBottom: kick.y + hit.input!.hitArea.height / 2,
+      ougiX: ougi.x,
+      ougiY: ougi.y,
+      ougiTop: ougi.y - ougiHit.input!.hitArea.height / 2,
+      ougiHitHeight: ougiHit.input?.hitArea.height as number,
+      logicalWidth: window.__qaGame.canvas.width,
+      logicalHeight: window.__qaGame.canvas.height,
+    };
+  });
+}
 
 test("compact portrait keeps the guided move reachable", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -179,40 +272,7 @@ test("compact portrait keeps the guided move reachable", async ({ page }) => {
   }
   expect(status[0]!.right).toBeLessThan(status[1]!.left);
   expect(status[1]!.right).toBeLessThan(status[2]!.left);
-  const readLayout = () => page.evaluate(() => {
-    const scene = window.__qaGame.scene.getScene("GameScene");
-    const find = (nodes: Phaser.GameObjects.GameObject[], name: string): Phaser.GameObjects.GameObject | null => {
-      for (const node of nodes) {
-        if (node.name === name) return node;
-        if (node.type === "Container") {
-          const nested = find((node as Phaser.GameObjects.Container).list, name);
-          if (nested) return nested;
-        }
-      }
-      return null;
-    };
-    const kick = find(scene.children.list, "mobile-move-kick") as Phaser.GameObjects.Container;
-    const ougi = find(scene.children.list, "mobile-ougi-landscape") as Phaser.GameObjects.Container;
-    const ring = find(scene.children.list, "mobile-counter-ring") as Phaser.GameObjects.Graphics;
-    const readyRing = find(scene.children.list, "mobile-ougi-ready-ring") as Phaser.GameObjects.Graphics;
-    const hit = kick.list.find(node => node.type === "Zone") as Phaser.GameObjects.Zone;
-    const ougiHit = ougi.list.find(node => node.type === "Zone") as Phaser.GameObjects.Zone;
-    return {
-      ringVisible: ring.visible,
-      readyRingVisible: readyRing.visible,
-      readyRingX: readyRing.x,
-      readyRingY: readyRing.y,
-      ringX: ring.x,
-      kickX: kick.x,
-      hitHeight: hit.input?.hitArea.height as number,
-      hitBottom: kick.y + hit.input!.hitArea.height / 2,
-      ougiX: ougi.x,
-      ougiY: ougi.y,
-      ougiTop: ougi.y - ougiHit.input!.hitArea.height / 2,
-      ougiHitHeight: ougiHit.input?.hitArea.height as number,
-      logicalHeight: window.__qaGame.canvas.height,
-    };
-  });
+  const readLayout = () => readCompactBattleLayout(page);
   await expect.poll(async () => (await readLayout()).ringVisible).toBe(true);
   const layout = await readLayout();
   const canvas = (await page.locator("canvas").boundingBox())!;
@@ -236,6 +296,22 @@ test("compact portrait keeps the guided move reachable", async ({ page }) => {
   await tapVisibleText(page, "蹴");
   await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "beat"))).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "accepting"))).toBe(true);
+});
+
+test("compact portrait ougi readiness survives rotation and edge touch", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect.poll(() => page.locator("canvas").evaluate(node => (node as HTMLCanvasElement).width)).toBe(450);
+  await expect.poll(() => page.locator("canvas").evaluate(node => Math.round(node.getBoundingClientRect().width))).toBe(280);
+  await tapVisibleText(page, "対戦");
+  await expect.poll(() => phase(page)).toBe("battle");
+  const readLayout = () => readCompactBattleLayout(page);
+  await expect.poll(async () => (await readLayout()).ringVisible).toBe(true);
+  const layout = await readLayout();
+  expect(layout.ringX).toBe(layout.kickX);
+  await expect.poll(() => page.evaluate(() => !window.__qaGame.scene.getScene("GameScene").cameras.main.flashEffect.isRunning)).toBe(true);
+  await tapVisibleText(page, "蹴");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "beat"))).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "accepting"))).toBe(true);
   const enemyHpBeforeOugi = await page.evaluate(() => {
     const scene = window.__qaGame.scene.getScene("GameScene");
     const battle = Reflect.get(scene, "battle") as { enemyHp: number };
@@ -248,13 +324,13 @@ test("compact portrait keeps the guided move reachable", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(async () => {
     const current = await readLayout();
-    return current.readyRingVisible && current.readyRingX === current.ougiX && current.readyRingY === current.ougiY && current.ougiX === 735;
+    return current.logicalWidth === 800 && current.logicalHeight === 450 && current.readyRingVisible && current.readyRingX === current.ougiX && current.readyRingY === current.ougiY && current.ougiX === 735;
   }).toBe(true);
   await checkFrame(page, "landscape-ougi-ready");
   await page.setViewportSize({ width: 320, height: 568 });
   await expect.poll(async () => {
     const current = await readLayout();
-    return current.readyRingVisible && current.readyRingX === current.ougiX && current.readyRingY === current.ougiY && current.ougiX === layout.ougiX;
+    return current.logicalWidth === 450 && current.readyRingVisible && current.readyRingX === current.ougiX && current.readyRingY === current.ougiY && current.ougiX === layout.ougiX;
   }).toBe(true);
   await expect.poll(() => page.evaluate(() => {
     const camera = window.__qaGame.scene.getScene("GameScene").cameras.main;
@@ -637,10 +713,35 @@ test("first battle reaches special and retry through player actions", async ({ p
   await checkFrame(page, "first-play-special-ready");
   await tapVisibleText(page, "奥義");
   await expect.poll(async () => (await visibleCopy(page)).some(value => value.includes("奥義 0%")) || await phase(page) === "result").toBe(true);
-  for (let attempt = 0; attempt < 3 && await phase(page) === "battle"; attempt++) {
-    await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "accepting"))).toBe(true);
+  // A finishing blow has a delayed result transition. Ougi also schedules
+  // accepting=true at 380 ms, before the terminal transition at 400 ms.
+  // Observe phase, HP, readiness and beat together; do not wait for another
+  // input after a lethal blow, or issue an extra input in that terminal window.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const readAdvance = () => page.evaluate(() => {
+      const scene = window.__qaGame.scene.getScene("GameScene");
+      const battle = Reflect.get(scene, "battle") as { playerHp: number; enemyHp: number };
+      return {
+        phase: Reflect.get(scene, "phase") as string,
+        ready: Reflect.get(scene, "accepting") === true
+          && battle.playerHp > 0 && battle.enemyHp > 0
+          && !scene.cameras.main.flashEffect.isRunning
+          && !scene.cameras.main.shakeEffect.isRunning,
+        beat: Number(Reflect.get(scene, "beat")),
+      };
+    });
+    let observed = await readAdvance();
+    await expect.poll(async () => {
+      observed = await readAdvance();
+      return observed.phase === "result" || (observed.phase === "battle" && observed.ready);
+    }).toBe(true);
+    if (observed.phase === "result") break;
+    const beforeBeat = observed.beat;
     await tapVisibleText(page, counterFor((await readBattleTell(page)).text));
-    await page.waitForTimeout(500);
+    await expect.poll(async () => {
+      const next = await readAdvance();
+      return next.phase === "result" || (next.phase === "battle" && next.beat > beforeBeat);
+    }).toBe(true);
   }
   await expect.poll(() => phase(page)).toBe("result");
   await expect.poll(() => visibleCopy(page)).toContain("相手のHPを0にした");
@@ -923,6 +1024,43 @@ test("battle fighters return to tablet positions after a phone resize", async ({
   expect(await phase(page)).toBe("battle");
 });
 
+type ClashFrame = {
+  attack: boolean; hit: boolean; guard: boolean; alpha: number; playerX: number; enemyX: number;
+};
+type FighterPositions = Pick<ClashFrame, "playerX" | "enemyX">;
+
+function isObservedAttackFrame(state: ClashFrame, baseline: FighterPositions, enemyMove: "ki" | "kick"): boolean {
+  const moved = enemyMove === "ki" ? state.playerX > baseline.playerX : state.enemyX < baseline.enemyX;
+  return state.attack && state.hit && !state.guard && state.alpha > 0 && moved;
+}
+
+async function readClashFrame(page: Page): Promise<ClashFrame> {
+  return page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("GameScene");
+    const root = scene.children.getByName("combat-state-fx") as Phaser.GameObjects.Container | null;
+    return {
+      attack: root?.getByName("combat-attack-trail")?.visible ?? false,
+      hit: root?.getByName("combat-hit-burst")?.visible ?? false,
+      guard: root?.getByName("combat-guard-ring")?.visible ?? false,
+      alpha: root?.alpha ?? 0,
+      playerX: (Reflect.get(scene, "playerSprite") as Phaser.GameObjects.Image).x,
+      enemyX: (Reflect.get(scene, "enemySprite") as Phaser.GameObjects.Image).x,
+    };
+  });
+}
+
+test("atomic attack frame predicate rejects static wrong-side guard or faded effect", () => {
+  const baseline = { playerX: 180, enemyX: 620 };
+  const active = { ...baseline, attack: true, hit: true, guard: false, alpha: 0.8 };
+  expect(isObservedAttackFrame(active, baseline, "ki")).toBe(false);
+  expect(isObservedAttackFrame({ ...active, enemyX: 600 }, baseline, "ki")).toBe(false);
+  expect(isObservedAttackFrame({ ...active, playerX: 200 }, baseline, "kick")).toBe(false);
+  expect(isObservedAttackFrame({ ...active, playerX: 200, alpha: 0 }, baseline, "ki")).toBe(false);
+  expect(isObservedAttackFrame({ ...active, playerX: 200, guard: true }, baseline, "ki")).toBe(false);
+  expect(isObservedAttackFrame({ ...active, playerX: 200 }, baseline, "ki")).toBe(true);
+  expect(isObservedAttackFrame({ ...active, enemyX: 600 }, baseline, "kick")).toBe(true);
+});
+
 test("live attack, hit, and guard visuals follow the resolved clash", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "startBattle").call(window.__qaGame.scene.getScene("GameScene")));
@@ -941,29 +1079,20 @@ test("live attack, hit, and guard visuals follow the resolved clash", async ({ p
     }, enemyMove);
     if (enemyMove === "punch") {
       await page.waitForTimeout(55);
-    } else {
-      await expect.poll(() => page.evaluate(() => {
-        const scene = window.__qaGame.scene.getScene("GameScene");
-        return {
-          playerX: (Reflect.get(scene, "playerSprite") as Phaser.GameObjects.Image).x,
-          enemyX: (Reflect.get(scene, "enemySprite") as Phaser.GameObjects.Image).x,
-        };
-      }).then(position => enemyMove === "ki"
-        ? position.playerX - baseline.playerX
-        : baseline.enemyX - position.enemyX), { intervals: [16, 32, 50], timeout: 1000 }).toBeGreaterThan(0);
+      return { baseline, state: await readClashFrame(page) };
     }
-    const state = await page.evaluate(() => {
-      const scene = window.__qaGame.scene.getScene("GameScene");
-      const root = scene.children.getByName("combat-state-fx") as Phaser.GameObjects.Container | null;
-      return {
-        attack: root?.getByName("combat-attack-trail")?.visible ?? false,
-        hit: root?.getByName("combat-hit-burst")?.visible ?? false,
-        guard: root?.getByName("combat-guard-ring")?.visible ?? false,
-        playerX: (Reflect.get(scene, "playerSprite") as Phaser.GameObjects.Image).x,
-        enemyX: (Reflect.get(scene, "enemySprite") as Phaser.GameObjects.Image).x,
-      };
-    });
-    return { baseline, state };
+    // A motion pose lasts 300ms while its FX flags can remain visible longer.
+    // Validate and retain the SAME observed frame rather than polling motion
+    // and fetching a later frame that may already have reset the fighter.
+    const observed: { sample?: ClashFrame } = {};
+    await expect.poll(async () => {
+      const state = await readClashFrame(page);
+      if (!isObservedAttackFrame(state, baseline, enemyMove)) return false;
+      observed.sample = state;
+      return true;
+    }, { intervals: [16, 32, 50], timeout: 1000 }).toBe(true);
+    if (!observed.sample) throw new Error("No validated attack frame");
+    return { baseline, state: observed.sample };
   };
 
   const advantage = await resolve("ki");

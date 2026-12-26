@@ -21,6 +21,7 @@ color_match_60s_best_score_v1 / color_match_60s_best_turbo_v1 / color_match_writ
 
 ## 検証と参照
 [tests](../../../games/color-match/tests) と [E2E](../../../games/color-match/e2e/game.spec.ts) を使用。
+縦画面6択の実タップ検査は、CSS座標と論理Canvas座標を同一サンプルで取得し、通常回答の件数に加えて時間切れでないことを確認する。入力前後の受付・残時間・DOM入力・回答結果をテスト専用JSONへ保存し、無入力の時間切れを正常タップとして扱わない。30秒の試験制限と連打後800ms時点までの件数判定は維持する。
 [モック構想](../../design/redesign-color-match.md) にある表現と現在の60秒ルールを混同しない。ゲーム性は本仕様を優先し、将来案は別記する。
 
 ## 確認範囲・保留

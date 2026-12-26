@@ -76,3 +76,13 @@ jobs:
           path: games/${{ matrix.game }}/e2e/screenshots/
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload Color Match input failure evidence
+        if: failure() && matrix.game == 'color-match'
+        uses: actions/upload-artifact@v4
+        with:
+          name: color-match-input-failure
+          path: |
+            games/color-match/test-results/**/portrait-input-diagnostics.json
+            games/color-match/test-results/**/error-context.md
+          if-no-files-found: warn
+          retention-days: 14
