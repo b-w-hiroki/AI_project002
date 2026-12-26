@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type Phaser from "phaser";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewport";
 
 declare global { interface Window { __qaGame: Phaser.Game } }
@@ -101,7 +103,7 @@ test("six individual answer parts are visible and operable in landscape play", a
   )).toBe(false);
 });
 
-test("portrait keeps six large ordered controls and guards rapid taps", async ({ page }) => {
+test("portrait keeps six large ordered controls and guards rapid taps", async ({ page }, testInfo) => {
   await page.evaluate(() => {
     const scene = window.__qaGame.scene.getScene("GameScene");
     Reflect.get(scene, "startSession").call(scene);
@@ -139,18 +141,88 @@ test("portrait keeps six large ordered controls and guards rapid taps", async ({
       && performance.now() >= Number(Reflect.get(scene, "nextTapAllowedAt"));
   })).toBe(true);
 
+  // Keep a bounded, synthetic failure history even if the test times out during
+  // the result poll. No replay, delay extension, or session state mutation.
+  const diagnostics: Array<{ stage: string; snapshot: unknown }> = [];
+  const diagnosticPath = testInfo.outputPath("portrait-input-diagnostics.json");
+  mkdirSync(dirname(diagnosticPath), { recursive: true });
+  await page.evaluate(() => {
+    const events: Array<{ type: string; time: number; x: number; y: number; target: string }> = [];
+    Object.defineProperty(window, "__portraitQaEvents", { value: events, configurable: true });
+    const record = (type: string, x: number, y: number, target: EventTarget | null) => {
+      events.push({ type, time: performance.now(), x, y, target: target instanceof Element ? target.tagName : "" });
+      if (events.length > 32) events.shift();
+    };
+    for (const type of ["pointerdown", "pointerup"] as const) {
+      window.addEventListener(type, event => record(type, event.clientX, event.clientY, event.target), true);
+    }
+    for (const type of ["touchstart", "touchend"] as const) {
+      window.addEventListener(type, event => {
+        const touch = event.changedTouches[0];
+        if (touch) record(type, touch.clientX, touch.clientY, event.target);
+      }, true);
+    }
+  });
+  const snapshot = (x: number, y: number) => page.evaluate(({ x, y }) => {
+    const scene = window.__qaGame.scene.getScene("GameScene");
+    const canvas = document.querySelector("canvas")!;
+    const rect = canvas.getBoundingClientRect();
+    const results = Reflect.get(scene, "results") as Array<{ timedOut: boolean; reactionMs: number; correct: boolean }>;
+    const clientX = rect.x + x * rect.width / canvas.width;
+    const clientY = rect.y + y * rect.height / canvas.height;
+    const events = (window as Window & { __portraitQaEvents?: unknown[] }).__portraitQaEvents ?? [];
+    return {
+      now: performance.now(),
+      phase: Reflect.get(scene, "phase") as string,
+      accepting: Boolean(Reflect.get(scene, "accepting")),
+      round: Number(Reflect.get(scene, "roundIndex")),
+      nextTapAllowedAt: Number(Reflect.get(scene, "nextTapAllowedAt")),
+      remainingMs: Number(Reflect.get(scene, "timeRemainingMs")),
+      resultCount: results.length,
+      lastResult: results.length ? { ...results[results.length - 1] } : null,
+      canvas: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height },
+      clientX, clientY,
+      hitElement: document.elementFromPoint(clientX, clientY)?.tagName ?? null,
+      events: events.slice(-8),
+    };
+  }, { x, y });
+  const capture = async (stage: string, x: number, y: number) => {
+    const state = await snapshot(x, y);
+    diagnostics.push({ stage, snapshot: state });
+    // A test timeout must not discard data from the last completed operation.
+    writeFileSync(diagnosticPath, JSON.stringify(diagnostics, null, 2));
+    return state;
+  };
+
   for (const [index, control] of controls.entries()) {
-    await waitForTapReady();
-    await tapPoint(page, control.x, control.y);
-    await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(index + 1);
+    await test.step(`normal tap ${index + 1}: ${control.name}`, async () => {
+      await waitForTapReady();
+      // The CSS rectangle, logical canvas size, and readiness are sampled in
+      // one browser call instead of two unrelated coordinate reads.
+      const before = await capture(`before-${index + 1}`, control.x, control.y);
+      expect(before.resultCount).toBe(index);
+      expect(before.round).toBe(index + 1);
+      expect(before.accepting).toBe(true);
+      expect(before.now).toBeGreaterThanOrEqual(before.nextTapAllowedAt);
+      await page.touchscreen.tap(before.clientX, before.clientY);
+      await capture(`after-input-${index + 1}`, control.x, control.y);
+      await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(index + 1);
+      const after = await capture(`answered-${index + 1}`, control.x, control.y);
+      // A missed tap must not pass by silently counting a natural timeout.
+      expect(after.lastResult?.timedOut).toBe(false);
+    });
   }
 
   await waitForTapReady();
   const before = await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length);
+  await capture("rapid-before", controls[0]!.x, controls[0]!.y);
   await tapPointTwiceRapidly(page, controls[0]!.x, controls[0]!.y);
+  await capture("rapid-after-input", controls[0]!.x, controls[0]!.y);
   expect(await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(before + 1);
   await page.waitForTimeout(800);
+  const rapidAfter = await capture("rapid-after-800ms", controls[0]!.x, controls[0]!.y);
   expect(await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(before + 1);
+  expect(rapidAfter.lastResult?.timedOut).toBe(false);
 });
 
 test("browser back recreates a playable scene", async ({ page }) => {
