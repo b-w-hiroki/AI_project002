@@ -1,0 +1,47 @@
+{
+  "summary": "PR #477: preserve Color Match input and viewport acceptance while reducing browser round trips; document Side Scroller diagnostic.",
+  "areas": {
+    "color-match": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "Game rules, six controls, timers, rapid tap guard, save format and production source are unchanged."
+      },
+      "design": {
+        "status": "updated",
+        "reason": "Document bounded browser-side readiness and answer sampling plus explicit same-sample viewport measurement."
+      }
+    },
+    "side-scroller": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "Only test geometry diagnostics changed; game actions, responsive rendering, rules and storage are unchanged."
+      },
+      "design": {
+        "status": "updated",
+        "reason": "Document existing diagnostic coverage and its move to an opt-in shared helper without changing its thresholds."
+      }
+    },
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "No shared runtime, workflow, publishing, data, or product behavior changed in this revision."
+      },
+      "design": {
+        "status": "updated",
+        "reason": "Document opt-in shared E2E geometry probe used only by Color Match and Side Scroller; other callers retain legacy helper."
+      }
+    }
+  },
+  "validation": [
+    "Prior exact head 3814c570ee2d11000604e64fd3e52eecd56bb303, base 119b0f6cc18170643bf3e83fb4d8c21a082a138a. GitHub jobs API verified Browser E2E 11/12 (51934566616), Benchmark 2/2 (51934566672), WebKit 6/6 (51934566643), Documentation 0/1 (51934566663): 19/21. Color Match job 160571071895 was 14/16, both whole-test 30s; last rapid result count 7 before final 800ms invariant was not observed, and a viewport geometry read timed out. Side Scroller 40/40. Documentation job 160571071556 lacked Side Scroller area record.",
+    "Windows local Playwright 1.66.0, managed headless shell 160.0.8195.19, single worker, retries 0, default whole-test 30s. Exact prior head targeted Color Match two tests times two repeats 4/4 (total 35.224s); candidate 4/4 (24.275s). Portrait per-test 9.699/9.801s to 6.971/7.177s; 18 viewport per-test 6.213/7.200s to 3.568/4.199s. No remote fault reproduction and timing may vary with OS/load.",
+    "Candidate complete Color Match Chromium 16/16 (48.781s); Side Scroller exact viewport scenario plus five diagnostic positive/fault controls 6/6 Chromium and 6/6 WebKit. Targeted Color Match WebKit 2/2 (9.445s). Side shared helper logic and existing fault-control test unchanged, only import/wrapper changed.",
+    "Three temporary browser fault mutations were rejected, excluded from the commit: outside-target touch (2,2) exceeded bounded answer condition; forced finishRound(null) reached result count but failed timedOut=false; duplicate injected 200ms after rapid input produced 8 instead of 7 at the retained 800ms check. Fault controls 3/3 rejected.",
+    "Color E2E and Side diagnostic lint, official Color and Side typecheck, Color unit 36/36, Side diagnostic extra strict TS and docs unit 18/18 pass. Optional Color E2E strict TS has the same two pre-existing GameObject.depth errors as prior exact head; source typecheck passes.",
+    "All original control size, order, coordinates, ready state, round, exact result count, real touch, timedOut=false, simultaneous rapid touch and 800ms post-input exact count retained. Geometry: all 18 viewports, 20 attempts with 100ms between failures, boundary +/-1px, aspect difference <0.02, positive and visible canvas. Test timeout unchanged at 30s, no rerun/retry/threshold relaxation."
+  ],
+  "limitations": [
+    "Formal candidate CI remains pending. Local positive timing comparison is exploratory and cannot establish the remote Ubuntu resource/latency cause.",
+    "No physical iPhone, Android, Portal or deployment verification; no production code or workflow changes in this revision. Synthetic test state only."
+  ]
+}
