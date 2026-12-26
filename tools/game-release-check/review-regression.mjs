@@ -23,9 +23,9 @@ class FakeDate extends Date {
   getDate(){return 24;}
 }
 const storage={getItem(){return saved;},setItem(k,v){if(fail)throw Error('quota');saved=v;}};
-let blobParts=null,revoked=null;
+let blobParts=null,revoked=null,failDownload=false;
 class FakeBlob{constructor(parts){blobParts=parts;}}
-const FakeURL={createObjectURL(){return 'blob:fake';},revokeObjectURL(u){revoked=u;}};
+const FakeURL={createObjectURL(){if(failDownload)throw Error('download');return 'blob:fake';},revokeObjectURL(u){revoked=u;}};
 const ctx=vm.createContext({document,localStorage:storage,Date:FakeDate,Blob:FakeBlob,URL:FakeURL,setTimeout:f=>f()});
 const run=s=>vm.runInContext(s,ctx);
 run(src);
@@ -60,4 +60,16 @@ assert.equal(anchor.href,'blob:fake');
 assert.equal(anchor.clicked,true);
 assert.match(blobParts[0],/\u516c\u958b\u524d\u30c1\u30a7\u30c3\u30af\u8a18\u9332/);
 assert.equal(revoked,'blob:fake');
-console.log('18 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, failed storage verdict, warning, Markdown, recovery, persistence and .md download (sanitized filename, blob content, click, revoke)');
+assert.equal(blobParts[0],els.get('out').value);
+assert.equal(blobParts[0],run('markdown()'));
+assert.equal(JSON.parse(saved).items.A9.v,'fail');
+assert.equal(els.get('downloadBtn').disabled,false);
+assert.match(els.get('downloadStatus').textContent,/ブラウザで確認/);
+run('state.game=""');
+assert.equal(run('downloadName()'),'game-release-check-2026-12-24.md');
+failDownload=true;
+els.get('downloadBtn').onclick();
+assert.match(els.get('downloadStatus').textContent,/コピーしてください/);
+assert.equal(els.get('out').value,run('markdown()'));
+assert.equal(els.get('downloadBtn').disabled,false);
+console.log('27 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, failed storage verdict, warning, Markdown, recovery, persistence and .md download (sanitized filename, blob content, click, revoke)');

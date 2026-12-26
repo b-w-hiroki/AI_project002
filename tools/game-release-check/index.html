@@ -59,6 +59,7 @@
     <button id="downloadBtn" type="button">.mdで保存</button>
     <button id="resetBtn" type="button">全部消す</button>
   </div>
+  <p id="downloadStatus" role="status" aria-live="polite"></p>
   <p id="storageStatus" role="status" aria-live="polite" style="color:#a33"></p>
   <textarea id="out" readonly aria-label="生成された記録"></textarea>
   <p class="foot">入力はこの端末のブラウザにだけ保存されます。仕様：game-release-check-spec（2026-12-24たたき台）のA10＋B7＋C6＝23項目。</p>
@@ -188,17 +189,26 @@ $("copyBtn").onclick=async()=>{const o=$("out");o.value=markdown();o.style.displ
   catch(e){o.select();document.execCommand("copy");$("copyBtn").textContent="コピー済み";}
   setTimeout(()=>$("copyBtn").textContent="コピー",1500);};
 function downloadName(){
-  const base=(state.game||"").trim().replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g,"-").slice(0,60)||"game-release-check";
+  const base=Array.from((state.game||"").trim().replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,"-").replace(/\s+/g,"-")).slice(0,60).join("")||"game-release-check";
   return base+"-"+today()+".md";
 }
 $("downloadBtn").onclick=()=>{
   const text=markdown();const o=$("out");o.value=text;o.style.display="block";
-  const url=URL.createObjectURL(new Blob([text],{type:"text/markdown;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download=downloadName();
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),0);
-  $("downloadBtn").textContent="保存しました";
-  setTimeout(()=>$("downloadBtn").textContent=".mdで保存",1500);
+  const button=$("downloadBtn"),status=$("downloadStatus");
+  button.disabled=true;status.textContent="";
+  let url,a;
+  try{
+    url=URL.createObjectURL(new Blob([text],{type:"text/markdown;charset=utf-8"}));
+    a=document.createElement("a");a.href=url;a.download=downloadName();
+    document.body.appendChild(a);a.click();
+    status.textContent="保存先やダウンロード状況はブラウザで確認してください。";
+  }catch(e){
+    status.textContent="ダウンロードを開始できませんでした。表示された記録をコピーしてください。";
+  }finally{
+    if(a)a.remove();
+    if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
+    button.disabled=false;
+  }
 };
 $("resetBtn").onclick=()=>{if(confirm("入力を全部消しますか？")){state={items:{}};save();$("out").style.display="none";render();}};
 render();
