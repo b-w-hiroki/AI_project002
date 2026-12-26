@@ -1,0 +1,24 @@
+{
+  "summary": "Standalone release checklist: download current Markdown record with honest browser status and error fallback",
+  "areas": {
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "Adds an optional local download of the already-generated checklist Markdown. No game runtime, release criteria, release workflow or public portal behavior changes. Updated the standalone tool and record-guide usage documentation."
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "The standalone browser-only tool uses an object URL and has no new dependency, storage key, record schema, shared runtime, network service or deployment responsibility. The new local output behavior and existing single-record limitation are documented in the tool README and record guide."
+      }
+    }
+  },
+  "validation": [
+    "Node review-regression.mjs: 27 deterministic assertions passed (18 existing assertions plus 9 on exact Markdown bytes, existing saved A9 failure, correct status/failure fallback and controls).",
+    "Windows installed Chrome 159.0.8154.108 via local browser-regression.cjs: 320×568 and 390×844 mobile viewport, each PASS. Real download yielded 1058 UTF-8 bytes matching on-screen output, sanitized suggested filename and local date. Legacy storage byte-identical after export/download/reload and injected Blob URL failure. 23 items, A9 failure verdict, 44px download target, no horizontal overflow, zero HTTP(S) requests or page errors. Screenshots manually checked. Synthetic fixtures only.",
+    "Existing historical trial record and template intentionally unchanged. Documentation guard and unit tests run against the committed update."
+  ],
+  "limitations": [
+    "Physical iPhone Safari/Android Chrome, actual end-user save destination or confirmation, actual game-feel, and external portal remain unverified. Browser initiation does not certify final user save. No release or deployment approval.",
+    "Existing localStorage still stores one checklist per browser origin, not separate game/version histories. The record guide instructs saving the old record and using separate version/retest filenames before starting another check. No change to that storage behavior."
+  ]
+}

@@ -10,9 +10,12 @@ class El {
   appendChild(c){this.children.push(c);}
   addEventListener(k,f){this[k]=f;}
   setAttribute(){}
+  click(){this.clicked=true;}
+  remove(){}
 }
 let fail=false,saved=null;
-const els=new Map(), document={getElementById(id){if(!els.has(id))els.set(id,new El());return els.get(id);},createElement(){return new El();}};
+const els=new Map(), created=[];
+const document={body:new El(),getElementById(id){if(!els.has(id))els.set(id,new El());return els.get(id);},createElement(){const e=new El();created.push(e);return e;}};
 class FakeDate extends Date {
   constructor(){super('2026-12-23T15:30:00Z');}
   getFullYear(){return 2026;}
@@ -20,7 +23,10 @@ class FakeDate extends Date {
   getDate(){return 24;}
 }
 const storage={getItem(){return saved;},setItem(k,v){if(fail)throw Error('quota');saved=v;}};
-const ctx=vm.createContext({document,localStorage:storage,Date:FakeDate});
+let blobParts=null,revoked=null,failDownload=false;
+class FakeBlob{constructor(parts){blobParts=parts;}}
+const FakeURL={createObjectURL(){if(failDownload)throw Error('download');return 'blob:fake';},revokeObjectURL(u){revoked=u;}};
+const ctx=vm.createContext({document,localStorage:storage,Date:FakeDate,Blob:FakeBlob,URL:FakeURL,setTimeout:f=>f()});
 const run=s=>vm.runInContext(s,ctx);
 run(src);
 assert.match(els.get('verdictBig').textContent,/\u672a\u5224\u5b9a/);
@@ -46,4 +52,24 @@ fail=false;
 run('save()');
 assert.equal(els.get('storageStatus').textContent,'');
 assert.equal(JSON.parse(saved).items.A9.v,'fail');
-console.log('13 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, failed storage verdict, warning, Markdown, recovery and persistence');
+run('state.game="a/b:c d";save()');
+els.get('downloadBtn').onclick();
+const anchor=created.at(-1);
+assert.equal(anchor.download,'a-b-c-d-2026-12-24.md');
+assert.equal(anchor.href,'blob:fake');
+assert.equal(anchor.clicked,true);
+assert.match(blobParts[0],/\u516c\u958b\u524d\u30c1\u30a7\u30c3\u30af\u8a18\u9332/);
+assert.equal(revoked,'blob:fake');
+assert.equal(blobParts[0],els.get('out').value);
+assert.equal(blobParts[0],run('markdown()'));
+assert.equal(JSON.parse(saved).items.A9.v,'fail');
+assert.equal(els.get('downloadBtn').disabled,false);
+assert.match(els.get('downloadStatus').textContent,/ブラウザで確認/);
+run('state.game=""');
+assert.equal(run('downloadName()'),'game-release-check-2026-12-24.md');
+failDownload=true;
+els.get('downloadBtn').onclick();
+assert.match(els.get('downloadStatus').textContent,/コピーしてください/);
+assert.equal(els.get('out').value,run('markdown()'));
+assert.equal(els.get('downloadBtn').disabled,false);
+console.log('27 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, failed storage verdict, warning, Markdown, recovery, persistence and .md download (sanitized filename, blob content, click, revoke)');
