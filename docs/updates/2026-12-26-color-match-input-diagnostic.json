@@ -1,0 +1,24 @@
+{
+  "summary": "PR #477: retain input evidence and reject timed-out Color Match answers",
+  "areas": {
+    "color-match": {
+      "spec": {"status": "unchanged", "reason": "Only test behavior changes; the six-answer controls, challenge timers, rapid guard, UI and saved data contracts are unchanged."},
+      "design": {"status": "updated", "reason": "Document same-sample CSS and canvas coordinates, actual pointer/touch input, and a test result distinguished from natural timeout."}
+    },
+    "platform": {
+      "spec": {"status": "unchanged", "reason": "No runtime, publishing, deployment, or shared input behavior change."},
+      "design": {"status": "updated", "reason": "The existing standard Browser E2E uploads bounded synthetic input snapshots and error context for Color Match failures only, while existing image uploads and workflow scope remain."}
+    }
+  },
+  "validation": [
+    "Original formal failure: run 51696240467, job 159806490651, Color Match 15/16, 1 worker, Playwright Headless Shell 160.0.8195.19, whole test 30 seconds; normal tap answer count poll did not finish.",
+    "Exact original test on Windows Playwright 1.66.0 / Headless Shell 160.0.8195.19, one worker, retries 0, unchanged 30s: targeted eight repeats 8/8 (1.9m), remote failure not reproduced.",
+    "Candidate Windows same shell and browser build, one worker, retries 0, targeted four repeats 4/4 (54.1s), normal taps 24/24 had expected response count, timedOut=false and observed DOM pointerdown to canvas, reaction 421.9–1248.9 ms. Rapid guard retained exact count after 800ms.",
+    "Two temporary synthetic fault controls, no changes to committed product or candidate: outside-target (2,2) tap failed answer-count assertion, saved pre/post JSON; forced finishRound(null) gave expected count 1 but new timedOut=false assertion failed and saved JSON. 2/2 intentionally rejected.",
+    "Color Match lint 0 errors (existing 3 warnings), typecheck, unit36/36, build pass."
+  ],
+  "limitations": [
+    "The remote failure cause is still unproven; Windows headless browser version matches but OS and load differ from ubuntu-latest. Formal candidate CI remains required. No test timeout increase, retry, input replay or runtime change.",
+    "No physical device, Portal preview or deployment. Test snapshots are synthetic and never access real users' data."
+  ]
+}

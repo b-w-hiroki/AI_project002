@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import type Phaser from "phaser";
-import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewport";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { expectResponsiveCanvas } from "../../shared/mobile/e2eViewportDiagnostic";
 
 declare global { interface Window { __qaGame: Phaser.Game } }
 
@@ -101,7 +103,7 @@ test("six individual answer parts are visible and operable in landscape play", a
   )).toBe(false);
 });
 
-test("portrait keeps six large ordered controls and guards rapid taps", async ({ page }) => {
+test("portrait keeps six large ordered controls and guards rapid taps", async ({ page }, testInfo) => {
   await page.evaluate(() => {
     const scene = window.__qaGame.scene.getScene("GameScene");
     Reflect.get(scene, "startSession").call(scene);
@@ -133,24 +135,114 @@ test("portrait keeps six large ordered controls and guards rapid taps", async ({
   expect(controls.every(control => control.active && control.width >= 44 && control.height >= 44)).toBe(true);
   expect(controls.map(control => [control.x, control.y])).toEqual([[108, 438], [342, 438], [108, 548], [342, 548], [108, 658], [342, 658]]);
 
-  const waitForTapReady = () => expect.poll(() => page.evaluate(() => {
-    const scene = window.__qaGame.scene.getScene("GameScene");
-    return Boolean(Reflect.get(scene, "accepting"))
-      && performance.now() >= Number(Reflect.get(scene, "nextTapAllowedAt"));
-  })).toBe(true);
+  // Keep a bounded, synthetic failure history even if the test times out during
+  // the result poll. No replay, delay extension, or session state mutation.
+  const diagnostics: Array<{ stage: string; snapshot: unknown }> = [];
+  const diagnosticPath = testInfo.outputPath("portrait-input-diagnostics.json");
+  mkdirSync(dirname(diagnosticPath), { recursive: true });
+  await page.evaluate(() => {
+    const events: Array<{ type: string; time: number; x: number; y: number; target: string }> = [];
+    Object.defineProperty(window, "__portraitQaEvents", { value: events, configurable: true });
+    const record = (type: string, x: number, y: number, target: EventTarget | null) => {
+      events.push({ type, time: performance.now(), x, y, target: target instanceof Element ? target.tagName : "" });
+      if (events.length > 32) events.shift();
+    };
+    for (const type of ["pointerdown", "pointerup"] as const) {
+      window.addEventListener(type, event => record(type, event.clientX, event.clientY, event.target), true);
+    }
+    for (const type of ["touchstart", "touchend"] as const) {
+      window.addEventListener(type, event => {
+        const touch = event.changedTouches[0];
+        if (touch) record(type, touch.clientX, touch.clientY, event.target);
+      }, true);
+    }
+  });
+  const snapshot = (x: number, y: number, wait: "ready" | "none" | "answered" = "none", expectedCount = -1) =>
+    page.evaluate(async ({ x, y, wait, expectedCount }) => {
+      // Take the readiness/answer sample within the browser, avoiding repeated
+      // cross-process polling. The original 5s condition and test's 30s budget
+      // remain; no game timers, browser clock, or input replay are changed.
+      const started = performance.now();
+      const deadline = started + 5000;
+      const sample = () => {
+        const scene = window.__qaGame.scene.getScene("GameScene");
+        const canvas = document.querySelector("canvas")!;
+        const rect = canvas.getBoundingClientRect();
+        const results = Reflect.get(scene, "results") as Array<{ timedOut: boolean; reactionMs: number; correct: boolean }>;
+        const clientX = rect.x + x * rect.width / canvas.width;
+        const clientY = rect.y + y * rect.height / canvas.height;
+        const events = (window as Window & { __portraitQaEvents?: unknown[] }).__portraitQaEvents ?? [];
+        return {
+          now: performance.now(),
+          phase: Reflect.get(scene, "phase") as string,
+          accepting: Boolean(Reflect.get(scene, "accepting")),
+          round: Number(Reflect.get(scene, "roundIndex")),
+          nextTapAllowedAt: Number(Reflect.get(scene, "nextTapAllowedAt")),
+          remainingMs: Number(Reflect.get(scene, "timeRemainingMs")),
+          resultCount: results.length,
+          lastResult: results.length ? { ...results[results.length - 1] } : null,
+          canvas: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height },
+          clientX, clientY,
+          hitElement: document.elementFromPoint(clientX, clientY)?.tagName ?? null,
+          events: events.slice(-8),
+        };
+      };
+      let state = sample();
+      const matches = () => wait === "none" || (wait === "ready"
+        ? state.accepting && state.now >= state.nextTapAllowedAt
+        : state.resultCount >= expectedCount);
+      while (!matches() && performance.now() < deadline) {
+        await new Promise<void>(resolve => setTimeout(resolve, Math.min(20, Math.max(0, deadline - performance.now()))));
+        state = sample();
+      }
+      return { ...state, conditionMet: matches() && (wait === "none" || state.now <= deadline), waitElapsedMs: state.now - started };
+    }, { x, y, wait, expectedCount });
+  const capture = async (stage: string, x: number, y: number, wait: "ready" | "none" | "answered" = "none", expectedCount = -1) => {
+    const state = await snapshot(x, y, wait, expectedCount);
+    diagnostics.push({ stage, snapshot: state });
+    // A test timeout must not discard data from the last completed operation.
+    writeFileSync(diagnosticPath, JSON.stringify(diagnostics, null, 2));
+    return state;
+  };
 
   for (const [index, control] of controls.entries()) {
-    await waitForTapReady();
-    await tapPoint(page, control.x, control.y);
-    await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(index + 1);
+    await test.step(`normal tap ${index + 1}: ${control.name}`, async () => {
+      // Wait for and sample readiness and coordinates in the same browser call.
+      const before = await capture(`before-${index + 1}`, control.x, control.y, "ready");
+      expect(before.conditionMet, "round should accept a tap within 5s").toBe(true);
+      expect(before.resultCount).toBe(index);
+      expect(before.round).toBe(index + 1);
+      expect(before.accepting).toBe(true);
+      expect(before.now).toBeGreaterThanOrEqual(before.nextTapAllowedAt);
+      await page.touchscreen.tap(before.clientX, before.clientY);
+      const immediate = await capture(`after-input-${index + 1}`, control.x, control.y);
+      // Preserve the immediate snapshot even if the following condition stalls.
+      const after = immediate.resultCount >= index + 1 ? immediate
+        : await capture(`answered-${index + 1}`, control.x, control.y, "answered", index + 1);
+      if (after === immediate) {
+        diagnostics.push({ stage: `answered-${index + 1}`, snapshot: after });
+        writeFileSync(diagnosticPath, JSON.stringify(diagnostics, null, 2));
+      }
+      expect(after.conditionMet, "answer count should advance within 5s").toBe(true);
+      expect(after.resultCount).toBe(index + 1);
+      // A missed tap must not pass by silently counting a natural timeout.
+      expect(after.lastResult?.timedOut).toBe(false);
+    });
   }
 
-  await waitForTapReady();
-  const before = await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length);
-  await tapPointTwiceRapidly(page, controls[0]!.x, controls[0]!.y);
-  expect(await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(before + 1);
+  const before = await capture("rapid-before", controls[0]!.x, controls[0]!.y, "ready");
+  expect(before.conditionMet, "rapid round should accept a tap within 5s").toBe(true);
+  expect(before.resultCount).toBe(controls.length);
+  await Promise.all([
+    page.touchscreen.tap(before.clientX, before.clientY),
+    page.touchscreen.tap(before.clientX, before.clientY),
+  ]);
+  const rapidImmediate = await capture("rapid-after-input", controls[0]!.x, controls[0]!.y);
+  expect(rapidImmediate.resultCount).toBe(before.resultCount + 1);
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(before + 1);
+  const rapidAfter = await capture("rapid-after-800ms", controls[0]!.x, controls[0]!.y);
+  expect(rapidAfter.resultCount).toBe(before.resultCount + 1);
+  expect(rapidAfter.lastResult?.timedOut).toBe(false);
 });
 
 test("browser back recreates a playable scene", async ({ page }) => {
@@ -325,18 +417,6 @@ async function tapPoint(page: Page, x: number, y: number) {
   const box = (await canvas.boundingBox())!;
   const size = await canvas.evaluate(node => ({ width: (node as HTMLCanvasElement).width, height: (node as HTMLCanvasElement).height }));
   await page.touchscreen.tap(box.x + x * box.width / size.width, box.y + y * box.height / size.height);
-}
-
-async function tapPointTwiceRapidly(page: Page, x: number, y: number) {
-  const canvas = page.locator("canvas");
-  const box = (await canvas.boundingBox())!;
-  const size = await canvas.evaluate(node => ({ width: (node as HTMLCanvasElement).width, height: (node as HTMLCanvasElement).height }));
-  const clientX = box.x + x * box.width / size.width;
-  const clientY = box.y + y * box.height / size.height;
-  await Promise.all([
-    page.touchscreen.tap(clientX, clientY),
-    page.touchscreen.tap(clientX, clientY),
-  ]);
 }
 
 const phase = (page: Page) => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "phase"));

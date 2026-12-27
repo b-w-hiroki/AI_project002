@@ -25,6 +25,7 @@ BattleInputAdapterはキーごとに押下識別子をWeakMapで保持し、次�
 [progress](../../../games/side-scroller/src/logic/progress.ts) とloadoutのパース・既定値を変更時に確認する。
 [tests](../../../games/side-scroller/tests) と [E2E](../../../games/side-scroller/e2e/game.spec.ts) で通常・必要な旧経路、回転、移動、攻撃、表示するウェーブを検査する。
 [UI再設計](../../design/side-scroller-uiux-reboot.md) は詳細な意図の参照先。未実装案を現行仕様へ混ぜない。
+画面回帰の18サイズは [共通診断](../../../games/shared/mobile/e2eViewportDiagnostic.ts) を利用し、描画領域と論理サイズを同一時点で計測する。各resize・read・待機の直前と読取結果にサイズ・試行番号・経過時間・検査SHAを記録する。20回×100ms、許容境界±1px、縦横比誤差0.02未満、テスト全体30秒を維持し、非表示・はみ出し・引き伸ばし・読取停止の対照で確認する。
 
 ガードE2Eは押下前・保持中・解放後のキーとガード状態に加え、画面停止条件・フレーム・Scene状態・フォーカス・CanvasサイズをJSONへ記録する。失敗時のスクリーンショットとともに既存のe2e/screenshots artifactへ保存し、再発時の切り分けに使う。合格条件と5秒の検査待機は変更しない。
 
