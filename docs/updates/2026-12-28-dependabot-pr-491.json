@@ -1,0 +1,23 @@
+{
+  "summary": "三国ポチポチの開発依存更新 (PR #491)",
+  "areas": {
+    "sangoku-tap": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "開発依存とロックファイルのみ。武将編成、遠征の進軍・帰還、報酬確定、結果表示・保存仕様を変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.66.0->1.66.1, typescript-eslint 8.76.0->8.77.0, Vite 8.4.4->8.4.6. 差分のロック項目は全て開発依存。GameScene / ExpeditionScene、進行や報酬ロジック、保存キー、縦横画面の責務と既存起動・検査コマンドを変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "Original head 7cb4e5698d541e14761462e6b8c6667486b94c44 / base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176: Sangoku checks, Browser E2E and WebKit SUCCESS. Browser E2E overall 11/12 (Color Match unrelated failure), WebKit 6/6, Documentation missing impact record. https://github.com/b-w-hiroki/AI_project002/actions/runs/52127096848 ; https://github.com/b-w-hiroki/AI_project002/actions/runs/52127096840",
+    "Windows isolated exact current base 700e6dd63016cd160fa106a125e8e694915302c6 vs composed tree 9834350fc16dca4d728affba22f6586083689d55: both npm ci --prefer-offline --ignore-scripts, lint, typecheck, unit 73/73, build, E2E 18/18. Node24.11.1/npm11.6.2, Chrome159.0.8154.108, Playwright1.66.0/1.66.1, CI=1, one worker, zero retries and skips; unchanged tests."
+  ],
+  "limitations": [
+    "別連携のColor Match失敗は切り分け中。Linux正式CIは最新合成板で別途確認。",
+    "実機・公開先・ビルド成果物の同一性は未確認。ビルドのチャンクサイズ警告は両環境で残る。"
+  ]
+}
