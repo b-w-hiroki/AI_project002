@@ -1,0 +1,25 @@
+{
+  "summary": "fist-legend 開発依存更新（PR #486）",
+  "areas": {
+    "fist-legend": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "開発依存とロックファイルだけの更新。対戦・3連戦・ストーリー、通常技/奥義の受付、育成・保存・表示仕様に変更なし。短縦・横画面のタップ領域と回転時の状態保持も従来の条件を維持。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.66.0→1.66.1、typescript-eslint 8.76.0→8.77.0、Vite 8.4.4→8.4.6。Phaser は同一。ゲーム本体・共有基盤・E2E・CI の変更なし。変更された依存ロック項目はすべて開発依存（ルート宣言を除く）。"
+      }
+    }
+  },
+  "validation": [
+    "更新前の固定head b77b2173a8149c90010d115c1494be8f431576ac / 旧base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176: Browser E2E fist-legend 50/51（compact portrait ougi readiness test は横から縦に戻した後の layout poll で全体30秒制限超過）、color-match も別枠失敗。https://github.com/b-w-hiroki/AI_project002/actions/runs/52127071353/job/161184981690。WebKit 正常。Documentation は更新記録不足。",
+    "最新main 700e6dd63016cd160fa106a125e8e694915302c6 の正式 fist-legend E2E 成功：https://github.com/b-w-hiroki/AI_project002/actions/runs/52217472090/job/161475472395。",
+    "Windows同条件: 最新mainと合成候補（tree a22238ac2b2f0e7f86e18a8c9fda1fc0cc734818）を Node24.11.1/npm11.6.2 導入、Chrome159.0.8154.108、CI=1、workers=1、retry=0 で比較。両方 typecheck/lint/build 成功、unit 62/62・11ファイル、失敗ケース3回反復は各3/3成功。"
+  ],
+  "limitations": [
+    "Linuxの Playwright 管理Chrome 161.0.8219.4 は局所Windows比較と異なり、旧失敗原因と新head正式CIの成功は未確定。",
+    "末尾で未送信/未完了となった奥義入力を成功と扱わず、全体30秒・既存判定を変更しない。",
+    "Color Match の別枠失敗と今回の依存更新との因果は未確認。公開配信・実機・本番変更なし。"
+  ]
+}
