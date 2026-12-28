@@ -164,27 +164,21 @@ test("portrait keeps six large ordered controls and guards rapid taps", async ({
       // remain; no game timers, browser clock, or input replay are changed.
       const started = performance.now();
       const deadline = started + 5000;
+      // Keep readiness polls free of forced layout/hit testing; sample final
+      // coordinates and current game state together immediately before dispatch.
       const sample = () => {
         const scene = window.__qaGame.scene.getScene("GameScene");
-        const canvas = document.querySelector("canvas")!;
-        const rect = canvas.getBoundingClientRect();
         const results = Reflect.get(scene, "results") as Array<{ timedOut: boolean; reactionMs: number; correct: boolean }>;
-        const clientX = rect.x + x * rect.width / canvas.width;
-        const clientY = rect.y + y * rect.height / canvas.height;
-        const events = (window as Window & { __portraitQaEvents?: unknown[] }).__portraitQaEvents ?? [];
         return {
           now: performance.now(),
           phase: Reflect.get(scene, "phase") as string,
           accepting: Boolean(Reflect.get(scene, "accepting")),
           round: Number(Reflect.get(scene, "roundIndex")),
           nextTapAllowedAt: Number(Reflect.get(scene, "nextTapAllowedAt")),
+          roundStartedAt: Number(Reflect.get(scene, "roundStartedAt")),
           remainingMs: Number(Reflect.get(scene, "timeRemainingMs")),
           resultCount: results.length,
           lastResult: results.length ? { ...results[results.length - 1] } : null,
-          canvas: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height },
-          clientX, clientY,
-          hitElement: document.elementFromPoint(clientX, clientY)?.tagName ?? null,
-          events: events.slice(-8),
         };
       };
       let state = sample();
@@ -195,7 +189,21 @@ test("portrait keeps six large ordered controls and guards rapid taps", async ({
         await new Promise<void>(resolve => setTimeout(resolve, Math.min(20, Math.max(0, deadline - performance.now()))));
         state = sample();
       }
-      return { ...state, conditionMet: matches() && (wait === "none" || state.now <= deadline), waitElapsedMs: state.now - started };
+      const canvas = document.querySelector("canvas")!;
+      const rect = canvas.getBoundingClientRect();
+      const clientX = rect.x + x * rect.width / canvas.width;
+      const clientY = rect.y + y * rect.height / canvas.height;
+      const hitElement = document.elementFromPoint(clientX, clientY)?.tagName ?? null;
+      const events = (window as Window & { __portraitQaEvents?: unknown[] }).__portraitQaEvents ?? [];
+      // Including layout time in the final deadline check prevents a late
+      // observation from becoming a pass.
+      state = sample();
+      return {
+        ...state, waitStartedAt: started, deadlineAt: deadline,
+        conditionMet: matches() && (wait === "none" || state.now <= deadline), waitElapsedMs: state.now - started,
+        canvas: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height },
+        clientX, clientY, hitElement, events: events.slice(-8),
+      };
     }, { x, y, wait, expectedCount });
   const capture = async (stage: string, x: number, y: number, wait: "ready" | "none" | "answered" = "none", expectedCount = -1) => {
     const state = await snapshot(x, y, wait, expectedCount);
@@ -413,10 +421,12 @@ test("English fallback localizes the primary title and controls", async ({ page 
 });
 
 async function tapPoint(page: Page, x: number, y: number) {
-  const canvas = page.locator("canvas");
-  const box = (await canvas.boundingBox())!;
-  const size = await canvas.evaluate(node => ({ width: (node as HTMLCanvasElement).width, height: (node as HTMLCanvasElement).height }));
-  await page.touchscreen.tap(box.x + x * box.width / size.width, box.y + y * box.height / size.height);
+  const point = await page.locator("canvas").evaluate((node, logical) => {
+    const canvas = node as HTMLCanvasElement;
+    const box = canvas.getBoundingClientRect();
+    return { x: box.x + logical.x * box.width / canvas.width, y: box.y + logical.y * box.height / canvas.height };
+  }, { x, y });
+  await page.touchscreen.tap(point.x, point.y);
 }
 
 const phase = (page: Page) => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "phase"));
@@ -550,21 +560,69 @@ test("visible practice and replay actions keep their promised session mode", asy
   expect(challengeState).toEqual({ mode: "challenge", duration: 60_000 });
 });
 
-test("touch starts a challenge and rotation preserves play", async ({ page }) => {
+test("touch starts a challenge and rotation preserves play", async ({ page }, testInfo) => {
+  const started = performance.now();
+  const stages: Array<{ stage: string; elapsedMs: number; state?: unknown }> = [];
+  const diagnosticPath = testInfo.outputPath("rotation-diagnostics.json");
+  mkdirSync(dirname(diagnosticPath), { recursive: true });
+  const mark = (stage: string, state?: unknown) => {
+    stages.push({ stage, elapsedMs: performance.now() - started, state });
+    writeFileSync(diagnosticPath, JSON.stringify(stages, null, 2));
+  };
+  const readRound = () => page.evaluate(() => {
+    const scene = window.__qaGame.scene.getScene("GameScene");
+    const results = Reflect.get(scene, "results") as Array<{ timedOut: boolean }>;
+    const now = performance.now();
+    const accepting = Boolean(Reflect.get(scene, "accepting"));
+    const nextTapAllowedAt = Number(Reflect.get(scene, "nextTapAllowedAt"));
+    return { now, accepting, nextTapAllowedAt, roundStartedAt: Number(Reflect.get(scene, "roundStartedAt")),
+      round: Number(Reflect.get(scene, "roundIndex")), ready: accepting && now >= nextTapAllowedAt,
+      count: results.length, lastTimedOut: results.at(-1)?.timedOut ?? null };
+  });
+  const ready = async (count: number) => {
+    await expect.poll(async () => {
+      const state = await readRound();
+      return state.ready && state.count === count && state.round === count + 1;
+    }).toBe(true);
+  };
+  const answered = async (count: number) => {
+    await expect.poll(async () => (await readRound()).count).toBe(count);
+    const state = await readRound();
+    expect(state.count).toBe(count);
+    expect(state.lastTimedOut).toBe(false);
+    return state;
+  };
+  mark("portrait-title-check-start");
   await checkFrame(page, "portrait-title");
+  mark("portrait-title-check-end");
   await tapNamed(page, "portrait-challenge-action");
   await expect.poll(() => phase(page)).toBe("playing");
+  mark("portrait-play-check-start");
   await checkFrame(page, "portrait-play");
+  mark("portrait-play-check-end");
   const portraitBefore = await page.locator("canvas").screenshot();
+  await ready(0);
+  mark("portrait-input-start", await readRound());
   await tapPoint(page, 108, 438);
+  mark("portrait-input-end");
+  mark("portrait-answer", await answered(1));
+  // The original frame-change assertion remains; unrelated animations
+  // cannot substitute for a real, non-timeout answer.
   await expect.poll(async () => !(await page.locator("canvas").screenshot()).equals(portraitBefore)).toBe(true);
-  await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "accepting"))).toBe(true);
+  mark("portrait-visual-change");
+  await ready(1);
+  mark("rotation-start", await readRound());
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(() => page.locator("canvas").evaluate(node => (node as HTMLCanvasElement).width)).toBe(800);
-  const before = await page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length);
+  mark("rotation-layout-ready");
+  await ready(1);
+  mark("landscape-input-start", await readRound());
   await tapPoint(page, 470, 170);
-  await expect.poll(() => page.evaluate(() => Reflect.get(window.__qaGame.scene.getScene("GameScene"), "results").length)).toBe(before + 1);
+  mark("landscape-input-end");
+  mark("landscape-answer", await answered(2));
+  mark("landscape-frame-start");
   await checkFrame(page, "landscape-play");
+  mark("landscape-frame-end");
 });
 
 test("portrait result keeps the mock hierarchy", async ({ page }) => {

@@ -1,0 +1,34 @@
+{
+  "summary": "カラーマッチの共通CI診断を改善し、4件の開発依存PRを統合検収",
+  "areas": {
+    "color-match": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "ゲームのルール、保存、操作、描画、タイミングは変更せず、検査のみ変更する。"
+      },
+      "design": {
+        "status": "updated",
+        "reason": "受付時刻の分離、座標取得、非タイムアウト回答と回転検査の段階記録を明記する。"
+      }
+    },
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "ゲームの提供範囲、公開と配信の条件、既存CIの起動条件や検査範囲は変えない。"
+      },
+      "design": {
+        "status": "updated",
+        "reason": "Color Match失敗時に回転検査の診断JSONを追加収集する。"
+      }
+    }
+  },
+  "validation": [
+    "Windows Chrome Headless Shell 161.0.8219.4 / PW1.66.1, CI=1, workers1, retries0: original two failed-in-Linux tests repeated twice 4/4; candidate 4/4, full suite 16/16; lint (3 pre-existing warnings), typecheck, unit 36/36, build success.",
+    "Missing-input negative control failed as expected: resultCount 0, expected 1, 5000 ms timeout. Original test restored; no threshold relaxation or forced input.",
+    "Original PR heads retained in combined ancestry; dependency docs and full local checks prepared separately. Formal CI on exact integration candidate required."
+  ],
+  "limitations": [
+    "Linux cloud exact browser install failed before test body: managed Chromium missing, download blocked. Windows actual managed Chromium passes do not establish Linux root cause.",
+    "No runtime/production code change, deployment/release workflow remains disabled. Real iPhone/Android unmeasured."
+  ]
+}

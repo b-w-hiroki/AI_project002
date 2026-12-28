@@ -39,6 +39,8 @@ Color MatchのBrowser E2Eが失敗した場合に限り、縦画面の実入力�
 Karma QuestのWebKit抽出は既存のスモーク条件に加えてPlaywrightの@webkit-regressionタグを含む。新しいWebKit回帰テストはこのタグで追加し、--listと同じ抽出条件で対象と実行結果を確認する。タイトル変更だけで検査対象から外れないようにする。workflowの起動条件はmain宛PR・mainへのpush・手動実行であり、積み重ねPRの全てで自動実行されるわけではない。
 画像基準更新は意図した差分を目視し、OS別画像と根拠を残す。単純な更新コマンド成功は品質確認の代わりではない。
 
+Color Matchの失敗時artifactには縦画面の受付・入力診断に加え、回転検査の処理段階時刻と回答状態を記録したrotation-diagnostics.jsonを含める。通常の画像artifact、起動条件、検査対象と制限時間は変更しない。
+
 ## 文書同期の構成
 
 [docs-policy.json](../docs-policy.json) が対象領域と仕様・設計の対応を持つ。

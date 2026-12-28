@@ -83,6 +83,7 @@ jobs:
           name: color-match-input-failure
           path: |
             games/color-match/test-results/**/portrait-input-diagnostics.json
+            games/color-match/test-results/**/rotation-diagnostics.json
             games/color-match/test-results/**/error-context.md
           if-no-files-found: warn
           retention-days: 14
