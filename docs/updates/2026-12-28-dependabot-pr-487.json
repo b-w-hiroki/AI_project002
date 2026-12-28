@@ -1,0 +1,21 @@
+{
+  "summary": "ポーション工房の開発依存更新（PR #487）",
+  "areas": {
+    "potion-workshop": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "変更は開発依存とロックファイルのみ。調合・設備・注文・転生のルール、操作仕様と state/savedAt の保存契約を変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.66.0→1.66.1、typescript-eslint 8.76.0→8.77.0、Vite 8.4.4→8.4.6 の更新。IdleScene・経済ロジック・画面配置・永続化の実装契約、起動・検証コマンドは変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "記録追加前の固定 head 4182cae21b1fc025c6fe23aa34ae31bae731d6ca / base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176：Browser E2E（12/12）成功 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127082245 、WebKit Smoke（6/6）成功 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127082257 。Documentation は更新記録不足で失敗。新しい head で再検証する。"
+  ],
+  "limitations": [
+    "物理端末・公開先・ビルド成果物の同一性は未検証。依存更新前後のアプリ挙動の完全同一性は保証しない。"
+  ]
+}
