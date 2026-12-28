@@ -1,0 +1,22 @@
+{
+  "summary": "color-match 開発依存更新（PR #490）",
+  "areas": {
+    "color-match": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "開発依存とロックファイルの差分のみ。60秒チャレンジ・20秒練習・6択の正解判定、保存キー、結果表示を変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.66.0→1.66.1、typescript-eslint 8.76.0→8.77.0、Vite 8.4.4→8.4.6 の更新。GameScene・回答受付・論理Canvas座標・入力診断・永続化の実装契約を変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "記録追加前の固定 head d294940186006c9786f20f99204e05f63dabeb94 / base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176： Browser E2E 12/12 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127086919 ; WebKit Smoke 6/6 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127086933 ; positive controls 2/2 成功。Documentation は更新記録不足で失敗、新headで再検証する。"
+  ],
+  "limitations": [
+    "別PRのColor Matchタップ失敗をこのPRで解消したとは扱わない。",
+    "物理端末・公開先・ビルド成果物同一性は未検証。"
+  ]
+}
