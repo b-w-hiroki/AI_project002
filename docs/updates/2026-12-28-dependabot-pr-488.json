@@ -1,0 +1,25 @@
+{
+  "summary": "side-scroller 開発依存更新 (PR #488)",
+  "areas": {
+    "side-scroller": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "依存定義とロックファイルのみの変更。戦闘・武器育成・ステージバフ選択・回転時の入力・保存キーの契約を変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.66.0 -> 1.66.1, typescript-eslint 8.76.0 -> 8.77.0, Vite 8.4.4 -> 8.4.6. 33 changed lock entries excluding the root package all dev=true on both sides; Phaser and runtime dependency entries unchanged. LoadoutScene/GameScene, combat/waves/style/commandInput logic, persistence, UI layout and shared code unchanged."
+      }
+    }
+  },
+  "validation": [
+    "Original exact head 967d8c1fa30a615f5aa535a95a7d05af53a2f597 / base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176: Browser E2E side-scroller checks and e2e successful https://github.com/b-w-hiroki/AI_project002/actions/runs/52127085568; WebKit Smoke side-scroller successful https://github.com/b-w-hiroki/AI_project002/actions/runs/52127085441. Documentation failed due missing record.",
+    "The unchanged Sangoku E2E failed: 17/18, representative phone and tablet sizes preserve the canvas, 30s test timeout at locator.evaluate in games/shared/mobile/e2eViewport.ts:45 (https://github.com/b-w-hiroki/AI_project002/actions/runs/52127085568/job/161185027917). Sangoku, games/shared, scripts and .github trees unchanged between old base, old candidate and latest main 700e6dd63016cd160fa106a125e8e694915302c6.",
+    "Paired isolated Windows tests against latest main 700e6dd63016cd160fa106a125e8e694915302c6 and composed candidate a56800aa85efd1ab436a2b1aa21f7475fb7bfe13 (same game inputs as this docs-only follow-up): Node 24.11.1, npm 11.6.2, Chrome 159.0.8154.108, CI=1, one worker, zero retries. Both side-scroller installs, lint, typecheck, unit 141/141, production build and full stock-port E2E 40/40 passed (base 77.928s / candidate 88.274s). Sangoku unchanged 18-viewport target repeated twice on each tree: 2/2 + 2/2 (local alternate port 35178 only). Initial side baseline port override 39/40 because one test hardcodes port 15174; entire baseline rerun with stock config passed 40/40, not treated as a product failure.",
+    "Local build artifacts: 23 files each; 20 byte-identical at same paths, index HTML references and two emitted JS chunks differ after Vite upgrade. Dev E2E passes; production bundle byte identity is not claimed.",
+    "Documentation local unit tests 18/18 and committed-change impact gate passed."
+  ],
+  "limitations": [
+    "Linux runner failure cause not established. Windows Chromium control is not Ubuntu CI equivalence; no iPhone/real-device/public deployment verification. No tests relaxed. Recheck exact updated head with formal free CI after this record is added."
+  ]
+}
