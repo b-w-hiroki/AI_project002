@@ -1,0 +1,22 @@
+{
+  "summary": "karma-quest 開発依存更新（PR #489）",
+  "areas": {
+    "karma-quest": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "変更は開発依存とロックファイルのみ。依頼・討伐・報告・12年の進行、累計評価・レイド受取記録・保存失敗時の既存契約を変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "Playwright 1.65.2→1.66.1、ESLint 10.16.0→10.17.0、typescript-eslint 8.75.0→8.77.0、Vite 8.4.2→8.4.6 の更新。既存保存・タブ調停・描画実装および検査コマンドは変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "記録追加前の固定 head 4493c08c571a6b27287bf05d6e91d4a7d5b2426a / base 4f7dcf44b5bf69a10853d4bee301cab8f7f75176： Browser E2E 12/12 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127086363 ; WebKit Smoke 6/6 https://github.com/b-w-hiroki/AI_project002/actions/runs/52127086299 成功。Documentation は更新記録不足で失敗、新headで再検証する。"
+  ],
+  "limitations": [
+    "既存の別件の旧writer・保存移行凍結や本番採用はこのPRの対象ではない。",
+    "物理端末・公開先・ビルド成果物同一性は未検証。"
+  ]
+}
