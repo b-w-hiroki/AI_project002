@@ -43,7 +43,7 @@ Color Matchの失敗時artifactには縦画面の受付・入力診断に加え�
 
 ## 文書同期の構成
 
-[docs-policy.json](../docs-policy.json) が対象領域と仕様・設計の対応を持つ。
+[docs-policy.json](../docs-policy.json) が対象領域と仕様・設計の対応を持つ。運用ツール `tools/` はplatformの対象とし、変更時に同じPRで新規JSONの記録を必須とする。公開前チェックの判定は人による観察の記録であり自動公開承認ではない。静的確認のみでは実機項目を合格とせず、A10は説明と最初の10秒の実プレイ、C1は提出先の実際の説明文で判断する。A9には実機確認・感想が必要。
 [check_docs.py](../../scripts/check_docs.py) はGitのbaseとheadを比較し、追加された変更記録を読み、更新宣言と文書差分を検査する。
 [Documentation workflow](../../.github/workflows/docs.yml) はPRのbase/head SHAをイベントJSONから読み取り、merge-base以降を検査。secretや書込権限を必要としない。
 更新不要には理由が必要。CIは意味の正しさを保証できないため、レビューで動作・設計との整合を確認する。
