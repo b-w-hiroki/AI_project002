@@ -47,7 +47,8 @@
       "prefixes": [
         "games/shared/",
         ".github/",
-        "scripts/"
+        "scripts/",
+        "tools/"
       ],
       "files": [
         "index.html",
