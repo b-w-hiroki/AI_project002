@@ -1,0 +1,32 @@
+{
+  "summary": "PR #498の色当てイルミネーションメタ情報改善に伴う現行仕様・設計の初回登録",
+  "areas": {
+    "se-dang-teiruminesiyon": {
+      "spec": {
+        "status": "updated",
+        "reason": "現行ゲームコードに基づく初回仕様登録と候補メタ情報の変更。"
+      },
+      "design": {
+        "status": "updated",
+        "reason": "画面・ルール・保存・SDK境界を既存ソースと照合して初回登録。"
+      }
+    },
+    "platform": {
+      "spec": {
+        "status": "unchanged",
+        "reason": "文書入口と領域対応表を登録するのみでゲーム共通仕様は変更しない。"
+      },
+      "design": {
+        "status": "unchanged",
+        "reason": "登録済みの検査規則を利用するのみで基盤実装・CI設定は変更しない。"
+      }
+    }
+  },
+  "validation": [
+    "HEAD d1e35dbのゲームロジック、画面、HTML、サーバーアクション、パッケージ定義と静的照合。",
+    "コミット後に既存の文書検査を実行予定。"
+  ],
+  "limitations": [
+    "A9/C1未判定。実機、Hatch環境での起動・保存、外部投稿文・公開状態は未確認。"
+  ]
+}
