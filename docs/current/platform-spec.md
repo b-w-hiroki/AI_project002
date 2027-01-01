@@ -28,6 +28,10 @@ localStorageは同一originのブラウザ保存であり、端末変更・消�
 v1.0.0前の物理iOS Safari・Android Chrome・外部Portal Previewは [RELEASE-CANDIDATE](../../RELEASE-CANDIDATE.md) に従う。
 この文書整備では公開や実機合格を追加認定しない。
 
+## 運用点検ツール
+
+公開前チェックのMarkdown記録では23項目それぞれの判定と、残り（未判定）一覧、A9の実機感想、結論を出力する。A9は合格の選択に加えて実機感想の記入を必要とし、旧保存値の対象外は未判定とする。不合格は未判定一覧には含めず、判定欄と結論で確認する。未判定なしは公開承認ではない。
+
 ## 関連文書
 
 [共通設計](platform-design.md) / [更新手順](../documentation-workflow.md) / [QA条件](../review/game-finish-qa-template.md)
