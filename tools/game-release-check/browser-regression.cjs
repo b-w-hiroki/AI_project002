@@ -50,9 +50,26 @@ const artifact=fs.mkdtempSync(path.join(os.tmpdir(),'release-check-browser-'));
         assert.equal(await page.locator('#out').inputValue(),expected);
         assert.equal(await state(),before);
         assert.equal(await page.locator('#downloadBtn').isEnabled(),true);
+        const allItems=await page.evaluate(()=>Object.fromEntries(SECTIONS.flatMap(sec=>sec.items.map(([code])=>[code,{v:"pass"}]))));
+        for(const [a9,feel,expect,verdict] of [
+          ["na","synthetic observation",/- A9 .*対象外不可/,/未判定/],
+          ["pass","   ",/- A9 .*感想が未記入/,/未判定/],
+          ["fail","synthetic observation",/なし（23項目すべて判定済み）/,/修正して再点検/],
+          ["pass","synthetic observation",/なし（23項目すべて判定済み）/,/公開可/]
+        ]){
+          const fixture={game:"synthetic",judge:"fixture",feel,items:{...allItems,A9:{v:a9}}};
+          await page.evaluate(s=>localStorage.setItem('game-release-check-v1',JSON.stringify(s)),fixture);
+          await page.reload();
+          await page.locator('#exportBtn').tap();
+          const out=await page.locator('#out').inputValue();
+          const remaining=out.split('## 残り（未判定）')[1].split('## 実機判定')[0];
+          assert.match(remaining,expect);
+          assert.match(await page.locator('#verdictBig').innerText(),verdict);
+          assert.deepEqual(JSON.parse(await state()),fixture);
+        }
         assert.equal(errors.length,0);
         assert.equal(requests.length,0);
-        report.rows.push({width,checks:'legacy preserved,23 items,negative verdict,44px,width,real UTF-8 download filename/content,unchanged storage/reload,failure fallback,zero external requests/errors',status:'PASS',bytes:fs.statSync(dest).size});
+        report.rows.push({width,checks:'legacy preserved,23 items,negative verdict,44px,width,real UTF-8 download filename/content,unchanged storage/reload,failure fallback,legacy NA/blank feel/fail/pass remaining summary,zero external requests/errors',status:'PASS',bytes:fs.statSync(dest).size});
       }finally{await context.close()}
     }
   }finally{await browser.close()}

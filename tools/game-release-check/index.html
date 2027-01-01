@@ -145,15 +145,18 @@ function render(){
   }
   verdict();
 }
+function hasPhysicalImpression(){
+  return typeof state.feel==="string"&&state.feel.trim().length>0;
+}
+function isUnjudged(code){
+  const value=(state.items[code]||{}).v;
+  if(value==="fail")return false;
+  return code==="A9"?value!=="pass"||!hasPhysicalImpression():!["pass","na"].includes(value);
+}
 function verdict(){
   const a=SECTIONS[0].items.map(i=>i[0]);
   const fails=a.filter(c=>(state.items[c]||{}).v==="fail");
-  const feelRecorded=typeof state.feel==="string"&&state.feel.trim().length>0;
-  const unset=a.filter(c=>{
-    const value=(state.items[c]||{}).v;
-    if(fails.includes(c))return false;
-    return c==="A9"?value!=="pass"||!feelRecorded:!["pass","na"].includes(value);
-  });
+  const unset=a.filter(isUnjudged);
   let big,sub;
   if(fails.length){big="結論：修正して再点検";sub="A不合格："+fails.join("、")+"。公開しない。";}
   else if(unset.length){big="結論：未判定（A残り"+unset.length+"項目）";sub="未判定："+unset.join("、")+"。実機判定A9は合格と実機の感想の記入が必須。";}
@@ -178,12 +181,12 @@ function markdown(){
     }
     lines.push("");
   }
-  const feelRecorded=typeof state.feel==="string"&&state.feel.trim().length>0;
   const remaining=[];
   for(const sec of SECTIONS)for(const [code,name] of sec.items){
     const v=(state.items[code]||{}).v;
-    if(code==="A9"&&v==="pass"&&!feelRecorded)remaining.push("- A9 "+name+"（実機の感想が未記入）");
-    else if(!v)remaining.push("- "+code+" "+name);
+    if(!isUnjudged(code))continue;
+    const detail=code==="A9"&&v==="pass"?"（実機の感想が未記入）":code==="A9"&&v==="na"?"（実機判定必須：対象外不可）":"";
+    remaining.push("- "+code+" "+name+detail);
   }
   lines.push("## 残り（未判定）","",...(remaining.length?remaining:["なし（23項目すべて判定済み）"]),"");
   lines.push("## 実機判定","",state.feel||"（未記入）","","## 結論","",verdict(),"");
