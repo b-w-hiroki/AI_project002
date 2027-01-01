@@ -12,6 +12,7 @@
 | 覇拳伝 | [仕様](fist-legend/spec.md) | [設計](fist-legend/design.md) |
 | カルマクエスト | [仕様](karma-quest/spec.md) | [設計](karma-quest/design.md) |
 | 三国ポチポチ | [仕様](sangoku-tap/spec.md) | [設計](sangoku-tap/design.md) |
+| 色当てイルミネーション | [仕様](se-dang-teiruminesiyon/spec.md) | [設計](se-dang-teiruminesiyon/design.md) |
 
 ## 正本の分担
 

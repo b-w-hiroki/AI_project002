@@ -63,6 +63,13 @@
       ],
       "spec": "docs/current/platform-spec.md",
       "design": "docs/current/platform-design.md"
+    },
+    "se-dang-teiruminesiyon": {
+      "prefixes": [
+        "games/se-dang-teiruminesiyon/"
+      ],
+      "spec": "docs/current/se-dang-teiruminesiyon/spec.md",
+      "design": "docs/current/se-dang-teiruminesiyon/design.md"
     }
   }
 }
