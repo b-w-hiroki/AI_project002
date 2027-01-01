@@ -178,6 +178,14 @@ function markdown(){
     }
     lines.push("");
   }
+  const feelRecorded=typeof state.feel==="string"&&state.feel.trim().length>0;
+  const remaining=[];
+  for(const sec of SECTIONS)for(const [code,name] of sec.items){
+    const v=(state.items[code]||{}).v;
+    if(code==="A9"&&v==="pass"&&!feelRecorded)remaining.push("- A9 "+name+"（実機の感想が未記入）");
+    else if(!v)remaining.push("- "+code+" "+name);
+  }
+  lines.push("## 残り（未判定）","",...(remaining.length?remaining:["なし（23項目すべて判定済み）"]),"");
   lines.push("## 実機判定","",state.feel||"（未記入）","","## 結論","",verdict(),"");
   return lines.join("\n");
 }

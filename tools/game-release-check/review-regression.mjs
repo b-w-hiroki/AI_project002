@@ -42,6 +42,10 @@ assert.equal(els.get('sections').children[10].children[0].children.length,2);
 run('state.items.A9={v:"pass"};save();render()');
 assert.match(els.get('verdictBig').textContent,/\u516c\u958b\u53ef/);
 assert.match(run('markdown()'),/2026-12-24/);
+const remainingSection=run('markdown()').split('## 残り（未判定）')[1].split('## 実機判定')[0];
+assert.match(remainingSection,/- B1 /);
+assert.match(remainingSection,/- C6 /);
+assert.doesNotMatch(remainingSection,/- A1 /);
 fail=true;
 const a9=els.get('sections').children[10]; // A9 after the two headings
 a9.children[0].children[1].onclick();
@@ -72,4 +76,4 @@ els.get('downloadBtn').onclick();
 assert.match(els.get('downloadStatus').textContent,/コピーしてください/);
 assert.equal(els.get('out').value,run('markdown()'));
 assert.equal(els.get('downloadBtn').disabled,false);
-console.log('27 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, failed storage verdict, warning, Markdown, recovery, persistence and .md download (sanitized filename, blob content, click, revoke)');
+console.log('30 assertions PASS: initial, A9 missing/whitespace/legacy NA, A9 no NA option, explicit observation, JST date, remaining-unjudged list in Markdown, failed storage verdict, warning, Markdown, recovery, persistence and .md download (sanitized filename, blob content, click, revoke)');
